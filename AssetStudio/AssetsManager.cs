@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using static AssetStudio.ImportHelper;
 
 namespace AssetStudio
@@ -20,46 +22,99 @@ namespace AssetStudio
         private HashSet<string> importFilesHash = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> noexistFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> assetsFileListHash = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private List<SerializedFile> assetsFilesToRead = new List<SerializedFile>();
 
         public void LoadFiles(params string[] files)
+        {
+            LoadFiles(CancellationToken.None, files);
+        }
+
+        public void LoadFiles(CancellationToken cancellationToken, params string[] files)
         {
             var path = Path.GetDirectoryName(Path.GetFullPath(files[0]));
             MergeSplitAssets(path);
             var toReadFile = ProcessingSplitFiles(files.ToList());
-            Load(toReadFile);
+            Load(toReadFile, cancellationToken);
         }
 
         public void LoadFolder(string path)
         {
+            LoadFolder(path, CancellationToken.None);
+        }
+
+        public void LoadFolder(string path, CancellationToken cancellationToken)
+        {
             MergeSplitAssets(path, true);
             var files = Directory.GetFiles(path, "*.*", SearchOption.AllDirectories).ToList();
             var toReadFile = ProcessingSplitFiles(files);
-            Load(toReadFile);
+            Load(toReadFile, cancellationToken);
         }
 
-        private void Load(string[] files)
+        private void Load(string[] files, CancellationToken cancellationToken)
         {
-            foreach (var file in files)
+            var originalAssetCount = assetsFileList.Count;
+            var originalResourceReaders = new Dictionary<string, BinaryReader>(resourceFileReaders, StringComparer.OrdinalIgnoreCase);
+            try
             {
-                importFiles.Add(file);
-                importFilesHash.Add(Path.GetFileName(file));
-            }
+                foreach (var file in files)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    importFiles.Add(file);
+                    importFilesHash.Add(Path.GetFileName(file));
+                }
 
-            Progress.Reset();
-            //use a for loop because list size can change
-            for (var i = 0; i < importFiles.Count; i++)
+                Progress.Reset();
+                //use a for loop because list size can change
+                for (var i = 0; i < importFiles.Count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    LoadFile(importFiles[i]);
+                    Progress.Report(i + 1, importFiles.Count);
+                }
+
+                importFiles.Clear();
+                importFilesHash.Clear();
+                noexistFiles.Clear();
+
+                ReadAssets(assetsFilesToRead, cancellationToken);
+                assetsFilesToRead.Clear();
+                assetsFileIndexCache.Clear();
+                ProcessAssets(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                LoadFile(importFiles[i]);
-                Progress.Report(i + 1, importFiles.Count);
+                for (var i = assetsFileList.Count - 1; i >= originalAssetCount; i--)
+                {
+                    var assetsFile = assetsFileList[i];
+                    assetsFile.Objects.Clear();
+                    assetsFile.reader.Close();
+                    assetsFileList.RemoveAt(i);
+                    assetsFileListHash.Remove(assetsFile.fileName);
+                }
+
+                foreach (var reader in resourceFileReaders.Values)
+                {
+                    if (!originalResourceReaders.Values.Contains(reader))
+                    {
+                        reader.Close();
+                    }
+                }
+                resourceFileReaders.Clear();
+                foreach (var reader in originalResourceReaders)
+                {
+                    resourceFileReaders.Add(reader.Key, reader.Value);
+                }
+
+                assetsFileIndexCache.Clear();
+                throw;
             }
-
-            importFiles.Clear();
-            importFilesHash.Clear();
-            noexistFiles.Clear();
-            assetsFileListHash.Clear();
-
-            ReadAssets();
-            ProcessAssets();
+            finally
+            {
+                importFiles.Clear();
+                importFilesHash.Clear();
+                noexistFiles.Clear();
+                assetsFilesToRead.Clear();
+            }
         }
 
         private void LoadFile(string fullName)
@@ -104,6 +159,7 @@ namespace AssetStudio
                     CheckStrippedVersion(assetsFile);
                     assetsFileList.Add(assetsFile);
                     assetsFileListHash.Add(assetsFile.fileName);
+                    assetsFilesToRead.Add(assetsFile);
 
                     foreach (var sharedFile in assetsFile.m_Externals)
                     {
@@ -163,6 +219,7 @@ namespace AssetStudio
                     CheckStrippedVersion(assetsFile);
                     assetsFileList.Add(assetsFile);
                     assetsFileListHash.Add(assetsFile.fileName);
+                    assetsFilesToRead.Add(assetsFile);
                 }
                 catch (Exception e)
                 {
@@ -366,6 +423,11 @@ namespace AssetStudio
                 assetsFile.reader.Close();
             }
             assetsFileList.Clear();
+            importFiles.Clear();
+            importFilesHash.Clear();
+            noexistFiles.Clear();
+            assetsFilesToRead.Clear();
+            assetsFileListHash.Clear();
 
             foreach (var resourceFileReader in resourceFileReaders)
             {
@@ -376,17 +438,20 @@ namespace AssetStudio
             assetsFileIndexCache.Clear();
         }
 
-        private void ReadAssets()
+        private void ReadAssets(IEnumerable<SerializedFile> files, CancellationToken cancellationToken)
         {
             Logger.Info("Read assets...");
 
-            var progressCount = assetsFileList.Sum(x => x.m_Objects.Count);
+            var assetsFiles = files.ToArray();
+            var progressCount = assetsFiles.Sum(x => x.m_Objects.Count);
             int i = 0;
+            var progressLock = new object();
             Progress.Reset();
-            foreach (var assetsFile in assetsFileList)
+            Parallel.ForEach(assetsFiles, new ParallelOptions { CancellationToken = cancellationToken }, assetsFile =>
             {
                 foreach (var objectInfo in assetsFile.m_Objects)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var objectReader = new ObjectReader(assetsFile.reader, assetsFile, objectInfo);
                     try
                     {
@@ -495,19 +560,25 @@ namespace AssetStudio
                         Logger.Error(sb.ToString());
                     }
 
-                    Progress.Report(++i, progressCount);
+                    var current = Interlocked.Increment(ref i);
+                    lock (progressLock)
+                    {
+                        Progress.Report(current, progressCount);
+                    }
                 }
-            }
+            });
         }
 
-        private void ProcessAssets()
+        private void ProcessAssets(CancellationToken cancellationToken)
         {
             Logger.Info("Process Assets...");
 
             foreach (var assetsFile in assetsFileList)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (var obj in assetsFile.Objects)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (obj is GameObject m_GameObject)
                     {
                         foreach (var pptr in m_GameObject.m_Components)
