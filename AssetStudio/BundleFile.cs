@@ -84,7 +84,7 @@ namespace AssetStudio
                         goto case "UnityFS";
                     }
                     ReadHeaderAndBlocksInfo(reader);
-                    using (var blocksStream = CreateBlocksStream(reader.FullPath))
+                    using (var blocksStream = CreateBlocksStream())
                     {
                         ReadBlocksAndDirectory(reader, blocksStream);
                         ReadFiles(blocksStream, reader.FullPath);
@@ -93,7 +93,7 @@ namespace AssetStudio
                 case "UnityFS":
                     ReadHeader(reader);
                     ReadBlocksInfoAndDirectory(reader);
-                    using (var blocksStream = CreateBlocksStream(reader.FullPath))
+                    using (var blocksStream = CreateBlocksStream())
                     {
                         ReadBlocks(reader, blocksStream);
                         ReadFiles(blocksStream, reader.FullPath);
@@ -137,15 +137,14 @@ namespace AssetStudio
             reader.Position = m_Header.size;
         }
 
-        private Stream CreateBlocksStream(string path)
+        private Stream CreateBlocksStream()
         {
             Stream blocksStream;
             var uncompressedSizeSum = m_BlocksInfo.Sum(x => x.uncompressedSize);
-            if (uncompressedSizeSum >= int.MaxValue)
+            if (uncompressedSizeSum >= 512L * 1024 * 1024)
             {
-                /*var memoryMappedFile = MemoryMappedFile.CreateNew(null, uncompressedSizeSum);
-                assetsDataStream = memoryMappedFile.CreateViewStream();*/
-                blocksStream = new FileStream(path + ".temp", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
+                var tempPath = Path.Combine(Path.GetTempPath(), $"AssetStudio_{Guid.NewGuid():N}.temp");
+                blocksStream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
             }
             else
             {
