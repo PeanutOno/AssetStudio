@@ -9,26 +9,26 @@ namespace AssetStudio
 {
     public static class SpriteHelper
     {
-        public static SKBitmap GetImage(this Sprite m_Sprite)
+        public static SKBitmap GetImage(this Sprite m_Sprite, bool keepSpriteSize = true)
         {
             if (m_Sprite.m_SpriteAtlas != null && m_Sprite.m_SpriteAtlas.TryGet(out var m_SpriteAtlas))
             {
                 if (m_SpriteAtlas.m_RenderDataMap.TryGetValue(m_Sprite.m_RenderDataKey, out var spriteAtlasData) && spriteAtlasData.texture.TryGet(out var m_Texture2D))
                 {
-                    return CutImage(m_Sprite, m_Texture2D, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw);
+                    return CutImage(m_Sprite, m_Texture2D, spriteAtlasData.alphaTexture, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw, keepSpriteSize);
                 }
             }
             else
             {
                 if (m_Sprite.m_RD.texture.TryGet(out var m_Texture2D))
                 {
-                    return CutImage(m_Sprite, m_Texture2D, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw);
+                    return CutImage(m_Sprite, m_Texture2D, m_Sprite.m_RD.alphaTexture, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw, keepSpriteSize);
                 }
             }
             return null;
         }
 
-        private static SKBitmap CutImage(Sprite m_Sprite, Texture2D m_Texture2D, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw)
+        private static SKBitmap CutImage(Sprite m_Sprite, Texture2D m_Texture2D, PPtr<Texture2D> alphaTexturePtr, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw, bool keepSpriteSize)
         {
             using (var originalImage = m_Texture2D.ConvertToImage(false))
             {
@@ -68,6 +68,20 @@ namespace AssetStudio
                         }
                     }
 
+                    if (alphaTexturePtr != null && alphaTexturePtr.TryGet(out var alphaTexture))
+                    {
+                        using (var alphaImage = alphaTexture.ConvertToImage(false))
+                        {
+                            using (var alphaCrop = alphaImage == null ? null : Crop(alphaImage, rect))
+                            {
+                                if (alphaCrop != null && alphaCrop.Width == spriteImage.Width && alphaCrop.Height == spriteImage.Height)
+                                {
+                                    ApplyAlpha(spriteImage, alphaCrop);
+                                }
+                            }
+                        }
+                    }
+
                     //Tight
                     if (settingsRaw.packingMode == SpritePackingMode.Tight)
                     {
@@ -92,7 +106,8 @@ namespace AssetStudio
                                     canvas.DrawPath(path, paint);
                                 }
                             }
-                            return FlipVertical(spriteImage);
+                            var tightImage = FlipVertical(spriteImage);
+                            return keepSpriteSize ? RestoreSpriteSize(m_Sprite, tightImage, textureRectOffset) : tightImage;
                         }
                         catch
                         {
@@ -101,13 +116,46 @@ namespace AssetStudio
                     }
 
                     //Rectangle
-                    return FlipVertical(spriteImage);
+                    var croppedImage = FlipVertical(spriteImage);
+                    return keepSpriteSize ? RestoreSpriteSize(m_Sprite, croppedImage, textureRectOffset) : croppedImage;
                 }
                 finally
                 {
                     resizedImage?.Dispose();
                 }
             }
+        }
+
+        private static void ApplyAlpha(SKBitmap image, SKBitmap alphaImage)
+        {
+            var imagePixels = image.Pixels;
+            var alphaPixels = alphaImage.Pixels;
+            for (var i = 0; i < imagePixels.Length; i++)
+            {
+                var color = imagePixels[i];
+                imagePixels[i] = new SKColor(color.Red, color.Green, color.Blue, alphaPixels[i].Red);
+            }
+            image.Pixels = imagePixels;
+        }
+
+        private static SKBitmap RestoreSpriteSize(Sprite sprite, SKBitmap image, Vector2 textureRectOffset)
+        {
+            var width = (int)Math.Round(sprite.m_Rect.width);
+            var height = (int)Math.Round(sprite.m_Rect.height);
+            var result = CreateBitmap(width, height);
+            if (result == null)
+            {
+                image.Dispose();
+                return null;
+            }
+            using (var canvas = new SKCanvas(result))
+            {
+                var x = (int)Math.Round(textureRectOffset.X);
+                var y = height - (int)Math.Round(textureRectOffset.Y) - image.Height;
+                canvas.DrawBitmap(image, x, y);
+            }
+            image.Dispose();
+            return result;
         }
 
         private static SKBitmap CreateBitmap(int width, int height)

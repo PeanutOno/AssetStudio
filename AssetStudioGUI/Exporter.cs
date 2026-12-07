@@ -233,7 +233,7 @@ namespace AssetStudioGUI
             var type = Properties.Settings.Default.convertType;
             if (!TryExportFile(exportPath, item, "." + type.ToString().ToLower(), out var exportFullPath))
                 return false;
-            var image = ((Sprite)item.Asset).GetImage();
+            var image = ((Sprite)item.Asset).GetImage(keepSpriteSize: true);
             if (image != null)
             {
                 using (image)
