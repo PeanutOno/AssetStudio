@@ -95,6 +95,7 @@ namespace AssetStudioGUI
         private ToolStripMenuItem toolsMenu;
         private ToolStripMenuItem themeMenu;
         private ThemePalette palette;
+        private ToolStripControlHost progressBarHost;
         private ToolStripMenuItem filterTypeButton;
         private bool updatingTypeFilter;
         private ToolStripMenuItem allTypesFilterItem;
@@ -128,6 +129,22 @@ namespace AssetStudioGUI
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
             Localization.SetLanguage(Properties.Settings.Default.language);
             InitializeComponent();
+            progressbarPanel.Controls.Remove(progressBar1);
+            progressbarPanel.Visible = false;
+            progressBar1.Dock = DockStyle.None;
+            progressBar1.AutoSize = false;
+            progressBar1.Height = 10;
+            progressBarHost = new ToolStripControlHost(progressBar1)
+            {
+                AutoSize = false,
+                Height = 10,
+                Margin = new Padding(0, 3, 0, 3)
+            };
+            statusStrip1.Items.Insert(0, progressBarHost);
+            progressBarHost.Height = 10;
+            splitContainer1.SplitterMoved += (sender, args) => UpdateProgressBarHostWidth();
+            splitContainer1.SizeChanged += (sender, args) => UpdateProgressBarHostWidth();
+            UpdateProgressBarHostWidth();
             debugLogControl = new DebugLogControl();
             splitContainerPreviewLog.Panel2.Controls.Add(debugLogControl);
             Localization.Apply(this);
@@ -1709,6 +1726,14 @@ namespace AssetStudioGUI
             else
             {
                 progressBar1.Value = value;
+            }
+        }
+
+        private void UpdateProgressBarHostWidth()
+        {
+            if (progressBarHost != null)
+            {
+                progressBarHost.Width = Math.Max(0, splitContainer1.SplitterDistance - 4);
             }
         }
 
