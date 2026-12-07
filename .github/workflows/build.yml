@@ -1,16 +1,18 @@
 name: AssetStudioBuild
 
 on:
-  push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
-
   workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号（如 1.0.0）'
+        required: true
+        default: '1.0.0'
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +32,17 @@ jobs:
         run: nuget restore
       
       - name: Build
-        run: msbuild /p:Configuration=Release /verbosity:minimal
+        run: msbuild /p:Configuration=Release /p:Version=${{ inputs.version }} /verbosity=minimal
 
       - name: Publish .Net10
-        run: msbuild /t:AssetStudioGUI:publish /p:Configuration=Release /p:TargetFramework=net10.0-windows /p:SelfContained=false /verbosity:minimal
+        run: msbuild /t:AssetStudioGUI:publish /p:Configuration=Release /p:TargetFramework=net10.0-windows /p:SelfContained=false /p:Version=${{ inputs.version }} /verbosity:minimal
 
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+      - name: Zip publish
+        run: Compress-Archive -Path AssetStudioGUI/bin/Release/net10.0-windows/publish/* -DestinationPath AssetStudio-v${{ inputs.version }}-win.net10.zip
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: AssetStudio.net10
-          path: AssetStudioGUI/bin/Release/net10.0-windows/publish
+          tag_name: v${{ inputs.version }}
+          name: AssetStudio-v${{ inputs.version }}-win.net10
+          files: AssetStudio-v${{ inputs.version }}-win.net10.zip
