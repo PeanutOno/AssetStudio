@@ -77,9 +77,6 @@
             this.toolStripMenuItem11 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem12 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem13 = new System.Windows.Forms.ToolStripMenuItem();
-            this.filterTypeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.allToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.debugMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.showDebugLogMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportClassStructuresMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
@@ -163,9 +160,7 @@
             this.fileToolStripMenuItem,
             this.optionsToolStripMenuItem,
             this.modelToolStripMenuItem,
-            this.exportToolStripMenuItem,
-            this.filterTypeToolStripMenuItem,
-            this.debugMenuItem});
+            this.exportToolStripMenuItem});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
             this.menuStrip1.Size = new System.Drawing.Size(1264, 25);
@@ -259,9 +254,8 @@
             this.displayAll.CheckOnClick = true;
             this.displayAll.Name = "displayAll";
             this.displayAll.Size = new System.Drawing.Size(223, 22);
-            this.displayAll.Text = "Display all assets";
-            this.displayAll.ToolTipText = "Check this option will display all types assets. Not extractable assets can expor" +
-    "t the RAW file.";
+            this.displayAll.Text = "Include non-exportable assets";
+            this.displayAll.ToolTipText = "Also list assets that cannot be converted; these can still be exported as raw files.";
             this.displayAll.CheckedChanged += new System.EventHandler(this.displayAll_CheckedChanged);
             //
             // incrementalLoadingMenuItem
@@ -322,7 +316,7 @@
             // 
             this.showExpOpt.Name = "showExpOpt";
             this.showExpOpt.Size = new System.Drawing.Size(223, 22);
-            this.showExpOpt.Text = "Export options";
+            this.showExpOpt.Text = "Export settings";
             this.showExpOpt.Click += new System.EventHandler(this.showExpOpt_Click);
             // 
             // modelToolStripMenuItem
@@ -336,27 +330,27 @@
             this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem});
             this.modelToolStripMenuItem.Name = "modelToolStripMenuItem";
             this.modelToolStripMenuItem.Size = new System.Drawing.Size(58, 21);
-            this.modelToolStripMenuItem.Text = "Model";
+            this.modelToolStripMenuItem.Text = "Scene Hierarchy";
             // 
             // exportAllObjectssplitToolStripMenuItem1
             // 
             this.exportAllObjectssplitToolStripMenuItem1.Name = "exportAllObjectssplitToolStripMenuItem1";
             this.exportAllObjectssplitToolStripMenuItem1.Size = new System.Drawing.Size(417, 22);
-            this.exportAllObjectssplitToolStripMenuItem1.Text = "Export all objects (split)";
+            this.exportAllObjectssplitToolStripMenuItem1.Text = "Export all scene objects (split)";
             this.exportAllObjectssplitToolStripMenuItem1.Click += new System.EventHandler(this.exportAllObjectssplitToolStripMenuItem1_Click);
             // 
             // exportSelectedObjectsToolStripMenuItem
             // 
             this.exportSelectedObjectsToolStripMenuItem.Name = "exportSelectedObjectsToolStripMenuItem";
             this.exportSelectedObjectsToolStripMenuItem.Size = new System.Drawing.Size(417, 22);
-            this.exportSelectedObjectsToolStripMenuItem.Text = "Export selected objects (split)";
+            this.exportSelectedObjectsToolStripMenuItem.Text = "Export checked objects (split)";
             this.exportSelectedObjectsToolStripMenuItem.Click += new System.EventHandler(this.exportSelectedObjectsToolStripMenuItem_Click);
             // 
             // exportSelectedObjectsWithAnimationClipToolStripMenuItem
             // 
             this.exportSelectedObjectsWithAnimationClipToolStripMenuItem.Name = "exportSelectedObjectsWithAnimationClipToolStripMenuItem";
             this.exportSelectedObjectsWithAnimationClipToolStripMenuItem.Size = new System.Drawing.Size(417, 22);
-            this.exportSelectedObjectsWithAnimationClipToolStripMenuItem.Text = "Export selected objects (split) + selected AnimationClips";
+            this.exportSelectedObjectsWithAnimationClipToolStripMenuItem.Text = "Export checked objects (split) + selected AnimationClips from Asset List";
             this.exportSelectedObjectsWithAnimationClipToolStripMenuItem.Click += new System.EventHandler(this.exportObjectswithAnimationClipMenuItem_Click);
             // 
             // toolStripSeparator1
@@ -368,14 +362,14 @@
             // 
             this.exportSelectedObjectsmergeToolStripMenuItem.Name = "exportSelectedObjectsmergeToolStripMenuItem";
             this.exportSelectedObjectsmergeToolStripMenuItem.Size = new System.Drawing.Size(417, 22);
-            this.exportSelectedObjectsmergeToolStripMenuItem.Text = "Export selected objects (merge)";
+            this.exportSelectedObjectsmergeToolStripMenuItem.Text = "Export checked objects (merge)";
             this.exportSelectedObjectsmergeToolStripMenuItem.Click += new System.EventHandler(this.exportSelectedObjectsmergeToolStripMenuItem_Click);
             // 
             // exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem
             // 
             this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem.Name = "exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem";
             this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem.Size = new System.Drawing.Size(417, 22);
-            this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem.Text = "Export selected objects (merge) + selected AnimationClips";
+            this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem.Text = "Export checked objects (merge) + selected AnimationClips from Asset List";
             this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem.Click += new System.EventHandler(this.exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem_Click);
             // 
             // exportToolStripMenuItem
@@ -400,28 +394,28 @@
             // 
             this.exportAllAssetsMenuItem.Name = "exportAllAssetsMenuItem";
             this.exportAllAssetsMenuItem.Size = new System.Drawing.Size(284, 22);
-            this.exportAllAssetsMenuItem.Text = "All assets";
+            this.exportAllAssetsMenuItem.Text = "Export all assets";
             this.exportAllAssetsMenuItem.Click += new System.EventHandler(this.exportAllAssetsMenuItem_Click);
             // 
             // exportSelectedAssetsMenuItem
             // 
             this.exportSelectedAssetsMenuItem.Name = "exportSelectedAssetsMenuItem";
             this.exportSelectedAssetsMenuItem.Size = new System.Drawing.Size(284, 22);
-            this.exportSelectedAssetsMenuItem.Text = "Selected assets";
+            this.exportSelectedAssetsMenuItem.Text = "Export selected assets";
             this.exportSelectedAssetsMenuItem.Click += new System.EventHandler(this.exportSelectedAssetsMenuItem_Click);
             //
             // exportSelectedAnimationClipsMenuItem
             //
             this.exportSelectedAnimationClipsMenuItem.Name = "exportSelectedAnimationClipsMenuItem";
             this.exportSelectedAnimationClipsMenuItem.Size = new System.Drawing.Size(284, 22);
-            this.exportSelectedAnimationClipsMenuItem.Text = "Selected AnimationClips (.anim)";
+            this.exportSelectedAnimationClipsMenuItem.Text = "Export selected AnimationClips (.anim)";
             this.exportSelectedAnimationClipsMenuItem.Click += new System.EventHandler(this.exportSelectedAnimationClipsMenuItem_Click);
             // 
             // exportFilteredAssetsMenuItem
             // 
             this.exportFilteredAssetsMenuItem.Name = "exportFilteredAssetsMenuItem";
             this.exportFilteredAssetsMenuItem.Size = new System.Drawing.Size(284, 22);
-            this.exportFilteredAssetsMenuItem.Text = "Filtered assets";
+            this.exportFilteredAssetsMenuItem.Text = "Export filtered assets";
             this.exportFilteredAssetsMenuItem.Click += new System.EventHandler(this.exportFilteredAssetsMenuItem_Click);
             // 
             // toolStripSeparator3
@@ -433,7 +427,7 @@
             // 
             this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem.Name = "exportAnimatorWithSelectedAnimationClipToolStripMenuItem";
             this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem.Size = new System.Drawing.Size(284, 22);
-            this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem.Text = "Animator + selected AnimationClips";
+            this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem.Text = "Export Animator + selected AnimationClips";
             this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem.Click += new System.EventHandler(this.exportAnimatorwithAnimationClipMenuItem_Click);
             // 
             // toolStripSeparator4
@@ -449,27 +443,27 @@
             this.toolStripMenuItem6});
             this.toolStripMenuItem2.Name = "toolStripMenuItem2";
             this.toolStripMenuItem2.Size = new System.Drawing.Size(284, 22);
-            this.toolStripMenuItem2.Text = "Raw";
+            this.toolStripMenuItem2.Text = "Export raw data";
             // 
             // toolStripMenuItem4
             // 
             this.toolStripMenuItem4.Name = "toolStripMenuItem4";
             this.toolStripMenuItem4.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem4.Text = "All assets";
+            this.toolStripMenuItem4.Text = "Export all assets";
             this.toolStripMenuItem4.Click += new System.EventHandler(this.toolStripMenuItem4_Click);
             // 
             // toolStripMenuItem5
             // 
             this.toolStripMenuItem5.Name = "toolStripMenuItem5";
             this.toolStripMenuItem5.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem5.Text = "Selected assets";
+            this.toolStripMenuItem5.Text = "Export selected assets";
             this.toolStripMenuItem5.Click += new System.EventHandler(this.toolStripMenuItem5_Click);
             // 
             // toolStripMenuItem6
             // 
             this.toolStripMenuItem6.Name = "toolStripMenuItem6";
             this.toolStripMenuItem6.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem6.Text = "Filtered assets";
+            this.toolStripMenuItem6.Text = "Export filtered assets";
             this.toolStripMenuItem6.Click += new System.EventHandler(this.toolStripMenuItem6_Click);
             // 
             // toolStripMenuItem3
@@ -480,27 +474,27 @@
             this.toolStripMenuItem9});
             this.toolStripMenuItem3.Name = "toolStripMenuItem3";
             this.toolStripMenuItem3.Size = new System.Drawing.Size(284, 22);
-            this.toolStripMenuItem3.Text = "Dump";
+            this.toolStripMenuItem3.Text = "Export dump";
             // 
             // toolStripMenuItem7
             // 
             this.toolStripMenuItem7.Name = "toolStripMenuItem7";
             this.toolStripMenuItem7.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem7.Text = "All assets";
+            this.toolStripMenuItem7.Text = "Export all assets";
             this.toolStripMenuItem7.Click += new System.EventHandler(this.toolStripMenuItem7_Click);
             // 
             // toolStripMenuItem8
             // 
             this.toolStripMenuItem8.Name = "toolStripMenuItem8";
             this.toolStripMenuItem8.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem8.Text = "Selected assets";
+            this.toolStripMenuItem8.Text = "Export selected assets";
             this.toolStripMenuItem8.Click += new System.EventHandler(this.toolStripMenuItem8_Click);
             // 
             // toolStripMenuItem9
             // 
             this.toolStripMenuItem9.Name = "toolStripMenuItem9";
             this.toolStripMenuItem9.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem9.Text = "Filtered assets";
+            this.toolStripMenuItem9.Text = "Export filtered assets";
             this.toolStripMenuItem9.Click += new System.EventHandler(this.toolStripMenuItem9_Click);
             // 
             // toolStripSeparator2
@@ -516,55 +510,29 @@
             this.toolStripMenuItem13});
             this.toolStripMenuItem10.Name = "toolStripMenuItem10";
             this.toolStripMenuItem10.Size = new System.Drawing.Size(284, 22);
-            this.toolStripMenuItem10.Text = "Asset list to XML";
+            this.toolStripMenuItem10.Text = "Export asset list to XML";
             // 
             // toolStripMenuItem11
             // 
             this.toolStripMenuItem11.Name = "toolStripMenuItem11";
             this.toolStripMenuItem11.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem11.Text = "All assets";
+            this.toolStripMenuItem11.Text = "Export all assets";
             this.toolStripMenuItem11.Click += new System.EventHandler(this.toolStripMenuItem11_Click);
             // 
             // toolStripMenuItem12
             // 
             this.toolStripMenuItem12.Name = "toolStripMenuItem12";
             this.toolStripMenuItem12.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem12.Text = "Selected assets";
+            this.toolStripMenuItem12.Text = "Export selected assets";
             this.toolStripMenuItem12.Click += new System.EventHandler(this.toolStripMenuItem12_Click);
             // 
             // toolStripMenuItem13
             // 
             this.toolStripMenuItem13.Name = "toolStripMenuItem13";
             this.toolStripMenuItem13.Size = new System.Drawing.Size(165, 22);
-            this.toolStripMenuItem13.Text = "Filtered assets";
+            this.toolStripMenuItem13.Text = "Export filtered assets";
             this.toolStripMenuItem13.Click += new System.EventHandler(this.toolStripMenuItem13_Click);
             // 
-            // filterTypeToolStripMenuItem
-            // 
-            this.filterTypeToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.allToolStripMenuItem});
-            this.filterTypeToolStripMenuItem.Name = "filterTypeToolStripMenuItem";
-            this.filterTypeToolStripMenuItem.Size = new System.Drawing.Size(80, 21);
-            this.filterTypeToolStripMenuItem.Text = "Filter Type";
-            // 
-            // allToolStripMenuItem
-            // 
-            this.allToolStripMenuItem.Checked = true;
-            this.allToolStripMenuItem.CheckOnClick = true;
-            this.allToolStripMenuItem.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.allToolStripMenuItem.Name = "allToolStripMenuItem";
-            this.allToolStripMenuItem.Size = new System.Drawing.Size(90, 22);
-            this.allToolStripMenuItem.Text = "All";
-            this.allToolStripMenuItem.Click += new System.EventHandler(this.typeToolStripMenuItem_Click);
-            // 
-            // debugMenuItem
-            // 
-            this.debugMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.showDebugLogMenuItem,
-            this.exportClassStructuresMenuItem});
-            this.debugMenuItem.Name = "debugMenuItem";
-            this.debugMenuItem.Size = new System.Drawing.Size(59, 21);
-            this.debugMenuItem.Text = "Debug";
             // 
             // showDebugLogMenuItem
             //
@@ -1251,7 +1219,6 @@
         private System.Windows.Forms.OpenFileDialog openFileDialog1;
         private System.Windows.Forms.ToolStripMenuItem showExpOpt;
         private GOHierarchy sceneTreeView;
-        private System.Windows.Forms.ToolStripMenuItem debugMenuItem;
         private System.Windows.Forms.TabPage tabPage3;
         private System.Windows.Forms.ListView classesListView;
         private System.Windows.Forms.ColumnHeader columnHeader2;
@@ -1264,8 +1231,6 @@
         private System.Windows.Forms.ToolStripMenuItem showOriginalFileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportAnimatorwithselectedAnimationClipMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportSelectedAssetsToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem filterTypeToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem allToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportSelectedObjectsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportSelectedObjectsWithAnimationClipToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;

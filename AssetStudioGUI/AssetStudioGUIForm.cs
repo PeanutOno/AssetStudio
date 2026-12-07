@@ -90,6 +90,11 @@ namespace AssetStudioGUI
         private ToolStripMenuItem languageMenu;
         private ToolStripMenuItem showSourceParentsMenuItem;
         private ToolStripMenuItem showAssetSourceColumnMenuItem;
+        private ToolStripMenuItem viewMenu;
+        private ToolStripMenuItem toolsMenu;
+        private ToolStripMenuItem filterTypeButton;
+        private bool updatingTypeFilter;
+        private ToolStripMenuItem allTypesFilterItem;
         private CancellationTokenSource loadCancellation;
 
         [DllImport("gdi32.dll")]
@@ -103,22 +108,30 @@ namespace AssetStudioGUI
             debugLogControl = new DebugLogControl();
             splitContainerPreviewLog.Panel2.Controls.Add(debugLogControl);
             Localization.Apply(this);
-            Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
+            viewMenu = new ToolStripMenuItem("View");
+            toolsMenu = new ToolStripMenuItem("Tools");
+            viewMenu.DropDownItems.AddRange(new ToolStripItem[] { enablePreview, displayInfo, showDebugLogMenuItem });
+            filterTypeButton = new ToolStripMenuItem("Asset list filter");
+            filterTypeButton.DropDown.AutoClose = false;
+            filterTypeButton.DropDown.MouseLeave += filterTypeDropDown_MouseLeave;
+            filterTypeButton.DropDown.KeyDown += filterTypeDropDown_KeyDown;
+            Deactivate += (sender, args) => filterTypeButton.DropDown.Close();
+            PopulateTypeFilterMenu(Array.Empty<ClassIDType>(), new HashSet<ClassIDType>());
             showSourceParentsMenuItem = new ToolStripMenuItem("Show source file parents")
             {
                 CheckOnClick = true,
                 Checked = Properties.Settings.Default.showSourceParents
             };
             showSourceParentsMenuItem.CheckedChanged += showSourceParentsMenuItem_CheckedChanged;
-            optionsToolStripMenuItem.DropDownItems.Insert(2, showSourceParentsMenuItem);
+            viewMenu.DropDownItems.Add(showSourceParentsMenuItem);
             showAssetSourceColumnMenuItem = new ToolStripMenuItem("Show asset source column")
             {
                 CheckOnClick = true,
                 Checked = Properties.Settings.Default.showAssetSourceColumn
             };
             showAssetSourceColumnMenuItem.CheckedChanged += showAssetSourceColumnMenuItem_CheckedChanged;
-            optionsToolStripMenuItem.DropDownItems.Insert(3, showAssetSourceColumnMenuItem);
+            viewMenu.DropDownItems.Add(showAssetSourceColumnMenuItem);
             UpdateAssetSourceColumn();
             var assetMapMenu = new ToolStripMenuItem("AssetMap");
             var saveAssetMapItem = new ToolStripMenuItem("Save current index...");
@@ -127,19 +140,60 @@ namespace AssetStudioGUI
             compareAssetMapItem.Click += compareAssetMap_Click;
             assetMapMenu.DropDownItems.Add(saveAssetMapItem);
             assetMapMenu.DropDownItems.Add(compareAssetMapItem);
-            fileToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
-            fileToolStripMenuItem.DropDownItems.Add(assetMapMenu);
+            toolsMenu.DropDownItems.AddRange(new ToolStripItem[] { extractFileToolStripMenuItem, extractFolderToolStripMenuItem });
+            toolsMenu.DropDownItems.Add(new ToolStripSeparator());
+            toolsMenu.DropDownItems.Add(assetMapMenu);
             languageMenu = new ToolStripMenuItem("Language");
             foreach (var language in Localization.AvailableLanguages())
             {
                 languageMenu.DropDownItems.Add(CreateLanguageItem(language.Name, language.Code));
             }
             optionsToolStripMenuItem.DropDownItems.Add(languageMenu);
+            optionsToolStripMenuItem.Text = "Settings";
+            optionsToolStripMenuItem.DropDownItems.Remove(showExpOpt);
+            var sceneExportItems = modelToolStripMenuItem.DropDownItems.Cast<ToolStripItem>().ToArray();
+            modelToolStripMenuItem.DropDownItems.Clear();
+            modelToolStripMenuItem.Text = "Scene Hierarchy";
+            modelToolStripMenuItem.Enabled = false;
+            exportToolStripMenuItem.DropDownItems.Clear();
+            exportToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                modelToolStripMenuItem
+            });
+            exportToolStripMenuItem.DropDownItems.AddRange(sceneExportItems);
+            exportToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                new ToolStripSeparator(),
+                new ToolStripMenuItem("Asset List") { Enabled = false },
+                exportAllAssetsMenuItem,
+                exportSelectedAssetsMenuItem,
+                exportSelectedAnimationClipsMenuItem,
+                exportFilteredAssetsMenuItem,
+                toolStripSeparator3,
+                exportAnimatorWithSelectedAnimationClipToolStripMenuItem,
+                toolStripSeparator4,
+                toolStripMenuItem2,
+                toolStripMenuItem3,
+                toolStripSeparator2,
+                toolStripMenuItem10,
+                new ToolStripSeparator(),
+                new ToolStripMenuItem("Other") { Enabled = false },
+                exportClassStructuresMenuItem,
+                showExpOpt
+            });
+            fileToolStripMenuItem.DropDownItems.Remove(extractFileToolStripMenuItem);
+            fileToolStripMenuItem.DropDownItems.Remove(extractFolderToolStripMenuItem);
+            fileToolStripMenuItem.DropDownItems.Remove(toolStripMenuItem1);
+            fileToolStripMenuItem.DropDownItems.Remove(cancelLoadToolStripMenuItem);
+            fileToolStripMenuItem.DropDownItems.Insert(2, cancelLoadToolStripMenuItem);
+            menuStrip1.Items.Clear();
+            menuStrip1.Items.AddRange(new ToolStripItem[] { fileToolStripMenuItem, viewMenu, filterTypeButton, exportToolStripMenuItem, toolsMenu, optionsToolStripMenuItem });
             Localization.Apply(menuStrip1.Items);
             foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
             {
                 item.Checked = (string)item.Tag == Localization.Language;
             }
+            UpdateTypeFilterButton();
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
             delayTimer = new System.Timers.Timer(800);
             delayTimer.Elapsed += new ElapsedEventHandler(delayTimer_Elapsed);
@@ -172,7 +226,18 @@ namespace AssetStudioGUI
             Localization.Apply(this);
             Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
-            Localization.Apply(optionsToolStripMenuItem.DropDownItems);
+            var types = filterTypeButton.DropDownItems
+                .OfType<ToolStripMenuItem>()
+                .Where(item => item.Tag is ClassIDType)
+                .Select(item => (ClassIDType)item.Tag)
+                .ToArray();
+            if (allTypesFilterItem != null)
+            {
+                var selectedTypes = GetSelectedTypes();
+                PopulateTypeFilterMenu(types, selectedTypes);
+                Localization.Apply(filterTypeButton.DropDownItems);
+            }
+            UpdateTypeFilterButton();
             languageMenu.Text = Localization.Text("Language");
             foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
             {
@@ -409,20 +474,8 @@ namespace AssetStudioGUI
             classesListView.EndUpdate();
 
             var types = exportableAssets.Select(x => x.Type).Distinct().OrderBy(x => x.ToString()).ToArray();
-            foreach (var type in types)
-            {
-                var typeItem = new ToolStripMenuItem
-                {
-                    CheckOnClick = true,
-                    Name = type.ToString(),
-                    Tag = type,
-                    Size = new Size(180, 22),
-                    Text = type.ToString()
-                };
-                typeItem.Click += typeToolStripMenuItem_Click;
-                filterTypeToolStripMenuItem.DropDownItems.Add(typeItem);
-            }
-            allToolStripMenuItem.Checked = true;
+            PopulateTypeFilterMenu(types, new HashSet<ClassIDType>());
+            UpdateTypeFilterButton();
             var log = $"Finished loading {assetsManager.assetsFileList.Count} files with {visibleAssets.Count} exportable assets";
             var m_ObjectsCount = assetsManager.assetsFileList.Sum(x => x.m_Objects.Count);
             var objectsCount = assetsManager.assetsFileList.Sum(x => x.Objects.Count);
@@ -433,22 +486,101 @@ namespace AssetStudioGUI
             StatusStripUpdate(log);
         }
 
-        private void typeToolStripMenuItem_Click(object sender, EventArgs e)
+        private void PopulateTypeFilterMenu(IEnumerable<ClassIDType> types, HashSet<ClassIDType> selectedTypes)
         {
-            var typeItem = (ToolStripMenuItem)sender;
-            if (typeItem != allToolStripMenuItem)
+            filterTypeButton.DropDownItems.Clear();
+            allTypesFilterItem = new ToolStripMenuItem(Localization.Text("All"))
             {
-                allToolStripMenuItem.Checked = false;
+                CheckOnClick = true,
+                Checked = selectedTypes.Count == 0
+            };
+            allTypesFilterItem.Click += typeFilterMenuItem_Click;
+            filterTypeButton.DropDownItems.Add(allTypesFilterItem);
+            var typeItems = types.ToArray();
+            if (typeItems.Length == 0)
+            {
+                return;
             }
-            else if (allToolStripMenuItem.Checked)
+            filterTypeButton.DropDownItems.Add(new ToolStripSeparator());
+            foreach (var type in typeItems)
             {
-                for (var i = 1; i < filterTypeToolStripMenuItem.DropDownItems.Count; i++)
+                var item = new ToolStripMenuItem(type.ToString())
                 {
-                    var item = (ToolStripMenuItem)filterTypeToolStripMenuItem.DropDownItems[i];
-                    item.Checked = false;
+                    CheckOnClick = true,
+                    Checked = selectedTypes.Contains(type),
+                    Tag = type
+                };
+                item.Click += typeFilterMenuItem_Click;
+                filterTypeButton.DropDownItems.Add(item);
+            }
+        }
+
+        private HashSet<ClassIDType> GetSelectedTypes()
+        {
+            return filterTypeButton.DropDownItems
+                .OfType<ToolStripMenuItem>()
+                .Where(item => item.Tag is ClassIDType && item.Checked)
+                .Select(item => (ClassIDType)item.Tag)
+                .ToHashSet();
+        }
+
+        private void typeFilterMenuItem_Click(object sender, EventArgs e)
+        {
+            if (updatingTypeFilter)
+            {
+                return;
+            }
+            updatingTypeFilter = true;
+            try
+            {
+                var selectedTypes = GetSelectedTypes();
+                if (sender == allTypesFilterItem || selectedTypes.Count == 0)
+                {
+                    allTypesFilterItem.Checked = true;
+                    foreach (ToolStripMenuItem item in filterTypeButton.DropDownItems.OfType<ToolStripMenuItem>())
+                    {
+                        if (item.Tag is ClassIDType) item.Checked = false;
+                    }
+                }
+                else
+                {
+                    allTypesFilterItem.Checked = false;
                 }
             }
+            finally
+            {
+                updatingTypeFilter = false;
+            }
+            UpdateTypeFilterButton();
             FilterAssetList();
+        }
+
+        private void UpdateTypeFilterButton()
+        {
+            var selectedTypes = GetSelectedTypes().OrderBy(type => type.ToString()).ToArray();
+            filterTypeButton.ToolTipText = selectedTypes.Length == 0
+                ? Localization.Text("All")
+                : string.Join(", ", selectedTypes);
+        }
+
+        private void filterTypeDropDown_MouseLeave(object sender, EventArgs e)
+        {
+            BeginInvoke(new Action(() =>
+            {
+                if (filterTypeButton.DropDown.Visible && !filterTypeButton.DropDown.Bounds.Contains(Cursor.Position))
+                {
+                    filterTypeButton.DropDown.Close();
+                }
+            }));
+        }
+
+        private void filterTypeDropDown_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                filterTypeButton.DropDown.Close();
+                e.Handled = true;
+            }
         }
 
         private void AssetStudioForm_KeyDown(object sender, KeyEventArgs e)
@@ -1433,11 +1565,8 @@ namespace AssetStudioGUI
             enableFiltering = false;
             listSearch.Text = Localization.Text(" Filter ");
 
-            var count = filterTypeToolStripMenuItem.DropDownItems.Count;
-            for (var i = 1; i < count; i++)
-            {
-                filterTypeToolStripMenuItem.DropDownItems.RemoveAt(1);
-            }
+            PopulateTypeFilterMenu(Array.Empty<ClassIDType>(), new HashSet<ClassIDType>());
+            UpdateTypeFilterButton();
 
             FMODreset();
         }
@@ -1733,17 +1862,9 @@ namespace AssetStudioGUI
         {
             assetListView.BeginUpdate();
             assetListView.SelectedIndices.Clear();
-            var show = new List<ClassIDType>();
-            if (!allToolStripMenuItem.Checked)
+            var show = GetSelectedTypes().ToList();
+            if (show.Count > 0)
             {
-                for (var i = 1; i < filterTypeToolStripMenuItem.DropDownItems.Count; i++)
-                {
-                    var item = (ToolStripMenuItem)filterTypeToolStripMenuItem.DropDownItems[i];
-                    if (item.Checked)
-                    {
-                        show.Add((ClassIDType)item.Tag);
-                    }
-                }
                 visibleAssets = exportableAssets.FindAll(x => show.Contains(x.Type));
             }
             else
