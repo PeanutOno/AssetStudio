@@ -38,31 +38,31 @@ Additional features include Sprite alpha-texture support and original-size recon
 
 Use **File-Load file** or **File-Load folder**.
 
-When AssetStudio loads AssetBundles, it decompresses and reads them directly, which may use a large amount of memory. For large bundles, **File-Extract file** or **File-Extract folder** can unpack their entries to another folder before loading. Extraction does not parse or convert Unity assets; use **Export** for that.
+When AssetStudio loads AssetBundles, it decompresses and reads them directly, which may use a large amount of memory. For large bundles, **Tools-Extract file** or **Tools-Extract folder** can unpack their entries to another folder before loading. Extraction does not parse or convert Unity assets; use **Export** for that.
 
 ### Extract/Decompress AssetBundles
 
-Use **File-Extract file** to select one or more Bundle/WebFile containers, or **File-Extract folder** to scan a folder recursively. Choose an output directory when prompted. Each container is unpacked to `<container-name>_unpacked`, preserving its internal paths. Existing files are skipped. This does not extract ordinary `.assets` files or convert individual Unity objects.
+Use **Tools-Extract file** to select one or more Bundle/WebFile containers, or **Tools-Extract folder** to scan a folder recursively. Choose an output directory when prompted. Each container is unpacked to `<container-name>_unpacked`, preserving its internal paths. Existing files are skipped. This does not extract ordinary `.assets` files or convert individual Unity objects.
 
 ### Export Assets
 
 use **Export** menu.
 
-The asset-list filter supports `-text` to exclude matching rows and `regex:pattern` for regular expressions. **Options-Pre-process Mesh assets** controls whether Mesh data is decoded during loading or on demand. AssetMap commands are available from the **File** menu; indexes contain SHA-256 hashes of serialized asset-object bytes and can be compared across builds.
+The asset-list supports multi-select filtering by asset type; its text filter accepts `-text` to exclude matching rows and `regex:pattern` for regular expressions. **Settings-Pre-process Mesh assets** controls whether Mesh data is decoded during loading or on demand. AssetMap commands are available from the **Tools** menu; indexes contain SHA-256 hashes of serialized asset-object bytes and can be compared across builds.
 
 Selected AnimationClips can be exported as standalone `.anim` files from the **Export** menu. Clips containing compressed rotations, streamed/dense muscle curves, object-reference curves, or unsupported event parameters are currently rejected rather than exported incompletely.
 
 ### Export Model
 
-Export model from "Scene Hierarchy" using the **Model** menu.
+Export a model from "Scene Hierarchy" using **Export-Model**.
 
 Export Animator from "Asset List" using the **Export** menu.
 
 #### With AnimationClip
 
-Select model from "Scene Hierarchy" then select the AnimationClip from "Asset List", using **Model-Export selected objects with AnimationClip** to export.
+Select a model from "Scene Hierarchy" and the AnimationClip from "Asset List", then use **Export-Model-Export selected objects (split) + selected AnimationClips**.
 
-Export Animator will export bound AnimationClip or use **Ctrl** to select Animator and AnimationClip from "Asset List", using **Export-Export Animator with selected AnimationClip** to export.
+Exporting an Animator includes its bound AnimationClips. Alternatively, hold **Ctrl**, select an Animator and AnimationClip from "Asset List", then use **Export-Animator + selected AnimationClips**.
 
 ### Export MonoBehaviour
 

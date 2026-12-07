@@ -34,13 +34,13 @@ AssetStudio 是用于浏览、提取和导出 Unity 资源及 AssetBundle 的工
 
 ### 加载资源与 AssetBundle
 
-使用 **File-Load file** 或 **File-Load folder**。
+使用 **文件-加载文件** 或 **文件-加载文件夹**。
 
-加载 AssetBundle 时需要解压并读取其内容，可能占用较多内存。对于大型 Bundle，可先使用 **File-Extract file** 或 **File-Extract folder** 解包到其他目录，再加载解包后的文件。
+加载 AssetBundle 时需要解压并读取其内容，可能占用较多内存。对于大型 Bundle，可先使用 **工具-提取文件** 或 **工具-提取文件夹** 解包到其他目录，再加载解包后的文件。
 
 ### 提取/解压 AssetBundle
 
-使用 **File-Extract file** 选择一个或多个 Bundle/WebFile 容器，或使用 **File-Extract folder** 递归扫描目录。随后选择输出目录。每个容器会解包到 `<容器文件名>_unpacked` 子目录，并保留容器内部路径；已存在的文件会跳过。
+使用 **工具-提取文件** 选择一个或多个 Bundle/WebFile 容器，或使用 **工具-提取文件夹** 递归扫描目录。随后选择输出目录。每个容器会解包到 `<容器文件名>_unpacked` 子目录，并保留容器内部路径；已存在的文件会跳过。
 
 提取只负责解包容器条目，不解析或转换 Unity 资源对象，也不会提取普通 `.assets` 文件。要导出图片、模型等资源，请使用 **Export** 菜单。
 
@@ -48,21 +48,21 @@ AssetStudio 是用于浏览、提取和导出 Unity 资源及 AssetBundle 的工
 
 使用 **Export** 菜单。
 
-资源列表筛选支持 `-text` 排除匹配项，以及 `regex:pattern` 正则表达式。**Options-Pre-process Mesh assets** 可控制 Mesh 是在加载时预处理，还是在预览/导出时按需解析。AssetMap 命令位于 **File** 菜单；索引记录序列化资源对象字节的 SHA-256，可用于比较不同构建。
+资源列表顶部可按资源类型多选筛选，文本筛选支持 `-text` 排除匹配项，以及 `regex:pattern` 正则表达式。**设置-预处理 Mesh 资源** 可控制 Mesh 是在加载时预处理，还是在预览/导出时按需解析。AssetMap 命令位于 **工具** 菜单；索引记录序列化资源对象字节的 SHA-256，可用于比较不同构建。
 
 选中 AnimationClip 后，可从 **Export** 菜单导出独立 `.anim` 文件。当前遇到压缩旋转、streamed/dense muscle 曲线、对象引用曲线或不支持的事件参数时会拒绝导出，避免产生内容不完整的文件。
 
 ### 导出模型
 
-从 **Scene Hierarchy** 选择模型，使用 **Model** 菜单导出。
+从 **场景层级** 选择模型，使用 **导出-模型** 菜单导出。
 
-从 **Asset List** 选择 Animator，使用 **Export** 菜单导出。
+从 **资源列表** 选择 Animator，使用 **导出** 菜单导出。
 
 #### 连同 AnimationClip 导出
 
-从 **Scene Hierarchy** 选择模型，再从 **Asset List** 选择 AnimationClip，使用 **Model-Export selected objects with AnimationClip**。
+从 **场景层级** 选择模型，再从 **资源列表** 选择 AnimationClip，使用 **导出-模型-导出选中对象（拆分）及选中的动画片段**。
 
-导出 Animator 时会导出其绑定的 AnimationClip；也可以按住 **Ctrl**，在 **Asset List** 中同时选择 Animator 和 AnimationClip，再使用 **Export-Export Animator with selected AnimationClip**。
+导出 Animator 时会导出其绑定的 AnimationClip；也可以按住 **Ctrl**，在 **资源列表** 中同时选择 Animator 和 AnimationClip，再使用 **导出-Animator 及选中的动画片段**。
 
 ### 导出 MonoBehaviour
 
