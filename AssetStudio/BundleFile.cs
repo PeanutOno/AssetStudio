@@ -277,6 +277,17 @@ namespace AssetStudio
                         blocksInfoUncompresseddStream = new MemoryStream(uncompressedBytes);
                         break;
                     }
+                case CompressionType.Lzham:
+                    {
+                        var uncompressedBytes = new byte[uncompressedSize];
+                        var numWrite = LZ4Inv.Instance.Decompress(blocksInfoBytes, uncompressedBytes);
+                        if (numWrite != uncompressedSize)
+                        {
+                            throw new IOException($"Lzham decompression error, write {numWrite} bytes but expected {uncompressedSize} bytes");
+                        }
+                        blocksInfoUncompresseddStream = new MemoryStream(uncompressedBytes);
+                        break;
+                    }
                 default:
                     throw new IOException($"Unsupported compression type {compressionType}");
             }
@@ -347,6 +358,31 @@ namespace AssetStudio
                             blocksStream.Write(uncompressedBytes, 0, uncompressedSize);
                             BigArrayPool<byte>.Shared.Return(compressedBytes);
                             BigArrayPool<byte>.Shared.Return(uncompressedBytes);
+                            break;
+                        }
+                    case CompressionType.Lzham:
+                        {
+                            var compressedSize = (int)blockInfo.compressedSize;
+                            var compressedBytes = BigArrayPool<byte>.Shared.Rent(compressedSize);
+                            var uncompressedSize = (int)blockInfo.uncompressedSize;
+                            var uncompressedBytes = BigArrayPool<byte>.Shared.Rent(uncompressedSize);
+                            try
+                            {
+                                reader.Read(compressedBytes, 0, compressedSize);
+                                var numWrite = LZ4Inv.Instance.Decompress(
+                                    compressedBytes.AsSpan(0, compressedSize),
+                                    uncompressedBytes.AsSpan(0, uncompressedSize));
+                                if (numWrite != uncompressedSize)
+                                {
+                                    throw new IOException($"Lzham decompression error, write {numWrite} bytes but expected {uncompressedSize} bytes");
+                                }
+                                blocksStream.Write(uncompressedBytes, 0, uncompressedSize);
+                            }
+                            finally
+                            {
+                                BigArrayPool<byte>.Shared.Return(compressedBytes);
+                                BigArrayPool<byte>.Shared.Return(uncompressedBytes);
+                            }
                             break;
                         }
                     default:
