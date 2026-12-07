@@ -74,9 +74,10 @@
             this.filterTypeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.allToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.debugMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.toolStripMenuItem15 = new System.Windows.Forms.ToolStripMenuItem();
+            this.showDebugLogMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportClassStructuresMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
+            this.splitContainerPreviewLog = new System.Windows.Forms.SplitContainer();
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
             this.sceneTreeView = new AssetStudioGUI.GOHierarchy();
@@ -131,6 +132,8 @@
             this.splitContainer1.Panel1.SuspendLayout();
             this.splitContainer1.Panel2.SuspendLayout();
             this.splitContainer1.SuspendLayout();
+            this.splitContainerPreviewLog.Panel1.SuspendLayout();
+            this.splitContainerPreviewLog.SuspendLayout();
             this.tabControl1.SuspendLayout();
             this.tabPage1.SuspendLayout();
             this.tabPage2.SuspendLayout();
@@ -501,21 +504,21 @@
             // debugMenuItem
             // 
             this.debugMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.toolStripMenuItem15,
+            this.showDebugLogMenuItem,
             this.exportClassStructuresMenuItem});
             this.debugMenuItem.Name = "debugMenuItem";
             this.debugMenuItem.Size = new System.Drawing.Size(59, 21);
             this.debugMenuItem.Text = "Debug";
             // 
-            // toolStripMenuItem15
-            // 
-            this.toolStripMenuItem15.Checked = true;
-            this.toolStripMenuItem15.CheckOnClick = true;
-            this.toolStripMenuItem15.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.toolStripMenuItem15.Name = "toolStripMenuItem15";
-            this.toolStripMenuItem15.Size = new System.Drawing.Size(207, 22);
-            this.toolStripMenuItem15.Text = "Show error message";
-            this.toolStripMenuItem15.Click += new System.EventHandler(this.toolStripMenuItem15_Click);
+            // showDebugLogMenuItem
+            //
+            this.showDebugLogMenuItem.Checked = true;
+            this.showDebugLogMenuItem.CheckOnClick = true;
+            this.showDebugLogMenuItem.CheckState = System.Windows.Forms.CheckState.Checked;
+            this.showDebugLogMenuItem.Name = "showDebugLogMenuItem";
+            this.showDebugLogMenuItem.Size = new System.Drawing.Size(207, 22);
+            this.showDebugLogMenuItem.Text = "Debug Log";
+            this.showDebugLogMenuItem.Click += new System.EventHandler(this.showDebugLogMenuItem_Click);
             // 
             // exportClassStructuresMenuItem
             // 
@@ -539,14 +542,27 @@
             // 
             // splitContainer1.Panel2
             // 
-            this.splitContainer1.Panel2.Controls.Add(this.tabControl2);
+            this.splitContainer1.Panel2.Controls.Add(this.splitContainerPreviewLog);
             this.splitContainer1.Panel2.Controls.Add(this.statusStrip1);
             this.splitContainer1.Panel2MinSize = 400;
             this.splitContainer1.Size = new System.Drawing.Size(1264, 656);
             this.splitContainer1.SplitterDistance = 482;
             this.splitContainer1.TabIndex = 2;
             this.splitContainer1.TabStop = false;
-            // 
+            //
+            // splitContainerPreviewLog
+            //
+            this.splitContainerPreviewLog.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.splitContainerPreviewLog.Location = new System.Drawing.Point(0, 0);
+            this.splitContainerPreviewLog.Name = "splitContainerPreviewLog";
+            this.splitContainerPreviewLog.Orientation = System.Windows.Forms.Orientation.Horizontal;
+            this.splitContainerPreviewLog.Panel1.Controls.Add(this.tabControl2);
+            this.splitContainerPreviewLog.Panel1MinSize = 100;
+            this.splitContainerPreviewLog.Panel2MinSize = 80;
+            this.splitContainerPreviewLog.Size = new System.Drawing.Size(776, 632);
+            this.splitContainerPreviewLog.SplitterDistance = 470;
+            this.splitContainerPreviewLog.TabIndex = 5;
+            //
             // tabControl1
             // 
             this.tabControl1.Controls.Add(this.tabPage1);
@@ -1086,6 +1102,10 @@
             this.splitContainer1.Panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).EndInit();
             this.splitContainer1.ResumeLayout(false);
+            this.splitContainerPreviewLog.Panel1.ResumeLayout(false);
+            this.splitContainerPreviewLog.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.splitContainerPreviewLog)).EndInit();
+            this.splitContainerPreviewLog.ResumeLayout(false);
             this.tabControl1.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
             this.tabPage1.PerformLayout();
@@ -1116,6 +1136,7 @@
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem fileToolStripMenuItem;
         private System.Windows.Forms.SplitContainer splitContainer1;
+        private System.Windows.Forms.SplitContainer splitContainerPreviewLog;
         private System.Windows.Forms.TabControl tabControl1;
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
@@ -1208,7 +1229,7 @@
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem13;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem14;
         private System.Windows.Forms.ToolStripTextBox specifyUnityVersion;
-        private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem15;
+        private System.Windows.Forms.ToolStripMenuItem showDebugLogMenuItem;
     }
 }
 

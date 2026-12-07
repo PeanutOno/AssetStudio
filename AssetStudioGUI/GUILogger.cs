@@ -1,34 +1,26 @@
 ﻿using AssetStudio;
 using System;
-using System.Windows.Forms;
 
 namespace AssetStudioGUI
 {
     class GUILogger : ILogger
     {
-        public bool ShowErrorMessage = true;
-        private Action<string> action;
+        private Action<string> statusAction;
+        private Action<LoggerEvent, string> logAction;
 
-        public GUILogger(Action<string> action)
+        public GUILogger(Action<string> statusAction, Action<LoggerEvent, string> logAction)
         {
-            this.action = action;
+            this.statusAction = statusAction;
+            this.logAction = logAction;
         }
 
         public void Log(LoggerEvent loggerEvent, string message)
         {
-            switch (loggerEvent)
+            logAction(loggerEvent, message);
+            if (loggerEvent != LoggerEvent.Error)
             {
-                case LoggerEvent.Error:
-                    if (ShowErrorMessage)
-                    {
-                        MessageBox.Show(message);
-                    }
-                    break;
-                default:
-                    action(message);
-                    break;
+                statusAction(message);
             }
-
         }
     }
 }

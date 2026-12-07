@@ -84,6 +84,7 @@ namespace AssetStudioGUI
         private string saveDirectoryBackup = string.Empty;
 
         private GUILogger logger;
+        private DebugLogControl debugLogControl;
         private ToolStripMenuItem languageMenu;
 
         [DllImport("gdi32.dll")]
@@ -94,6 +95,8 @@ namespace AssetStudioGUI
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
             Localization.SetLanguage(Properties.Settings.Default.language);
             InitializeComponent();
+            debugLogControl = new DebugLogControl();
+            splitContainerPreviewLog.Panel2.Controls.Add(debugLogControl);
             Localization.Apply(this);
             Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
@@ -116,7 +119,7 @@ namespace AssetStudioGUI
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
             FMODinit();
 
-            logger = new GUILogger(StatusStripUpdate);
+            logger = new GUILogger(StatusStripUpdate, LogToDebugWindow);
             Logger.Default = logger;
             Progress.Default = new Progress<int>(SetProgressBarValue);
             Studio.StatusStripUpdate = StatusStripUpdate;
@@ -1255,6 +1258,17 @@ namespace AssetStudioGUI
             }
         }
 
+        private void LogToDebugWindow(LoggerEvent loggerEvent, string message)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => LogToDebugWindow(loggerEvent, message)));
+                return;
+            }
+
+            debugLogControl.AppendLog(loggerEvent, message);
+        }
+
         private void ResetForm()
         {
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
@@ -2084,9 +2098,9 @@ namespace AssetStudioGUI
             }
         }
 
-        private void toolStripMenuItem15_Click(object sender, EventArgs e)
+        private void showDebugLogMenuItem_Click(object sender, EventArgs e)
         {
-            logger.ShowErrorMessage = toolStripMenuItem15.Checked;
+            splitContainerPreviewLog.Panel2Collapsed = !showDebugLogMenuItem.Checked;
         }
 
         private void glControl1_MouseWheel(object sender, MouseEventArgs e)
