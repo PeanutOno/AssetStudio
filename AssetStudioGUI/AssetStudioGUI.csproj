@@ -82,4 +82,15 @@
 		<Copy SourceFiles="$(TargetDir)x86\Texture2DDecoderNative.dll" DestinationFolder="$(PublishDir)x86" ContinueOnError="true" />
 		<Copy SourceFiles="$(TargetDir)x64\Texture2DDecoderNative.dll" DestinationFolder="$(PublishDir)x64" ContinueOnError="true" />
 	</Target>
+
+	<Target Name="TrimPublishOutput" AfterTargets="PublishExtraFiles">
+		<ItemGroup>
+			<!-- SkiaSharp 原生包把 .pdb 声明为 native 资源，发布包不需要调试符号 -->
+			<_PublishSymbols Include="$(PublishDir)**\*.pdb" />
+			<!-- 程序按进程位数只加载 x86/x64 原生库，其他平台的原生库无用 -->
+			<_ForeignRuntimeDir Include="$(PublishDir)runtimes\win-arm64;$(PublishDir)runtimes\osx;$(PublishDir)runtimes\osx-x64;$(PublishDir)runtimes\linux-x64" />
+		</ItemGroup>
+		<Delete Files="@(_PublishSymbols)" />
+		<RemoveDir Directories="@(_ForeignRuntimeDir)" />
+	</Target>
 </Project>
