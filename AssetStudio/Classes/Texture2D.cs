@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 
 namespace AssetStudio
 {
@@ -56,6 +57,7 @@ namespace AssetStudio
     {
         public int m_Width;
         public int m_Height;
+        public uint m_CompleteImageSize;
         public TextureFormat m_TextureFormat;
         public bool m_MipMap;
         public int m_MipCount;
@@ -67,7 +69,7 @@ namespace AssetStudio
         {
             m_Width = reader.ReadInt32();
             m_Height = reader.ReadInt32();
-            var m_CompleteImageSize = reader.ReadInt32();
+            m_CompleteImageSize = reader.ReadUInt32();
             if (version[0] >= 2020) //2020.1 and up
             {
                 var m_MipsStripped = reader.ReadInt32();
@@ -92,6 +94,11 @@ namespace AssetStudio
             if (version[0] > 2019 || (version[0] == 2019 && version[1] >= 3)) //2019.3 and up
             {
                 var m_IgnoreMasterTextureLimit = reader.ReadBoolean();
+            }
+            if (reader.serializedType?.m_Type?.m_Nodes?.Any(x => x.m_Name == "m_MipmapLimitGroupName") == true ||
+                version[0] == 2022 && version[1] >= 2 || version[0] >= 2023)
+            {
+                var m_MipmapLimitGroupName = reader.ReadAlignedString();
             }
             if (version[0] >= 3) //3.0.0 - 5.4
             {
