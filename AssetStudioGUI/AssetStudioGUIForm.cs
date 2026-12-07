@@ -12,6 +12,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
@@ -1657,12 +1658,48 @@ namespace AssetStudioGUI
             {
                 visibleAssets = exportableAssets;
             }
-            if (listSearch.Text != Localization.Text(" Filter "))
+            var filter = listSearch.Text;
+            if (filter != Localization.Text(" Filter "))
             {
-                visibleAssets = visibleAssets.FindAll(
-                    x => x.Text.IndexOf(listSearch.Text, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    x.SubItems[1].Text.IndexOf(listSearch.Text, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    x.SubItems[3].Text.IndexOf(listSearch.Text, StringComparison.OrdinalIgnoreCase) >= 0);
+                var exclude = filter.StartsWith("-", StringComparison.Ordinal) && filter.Length > 1;
+                if (exclude)
+                {
+                    filter = filter.Substring(1);
+                }
+
+                if (filter.StartsWith("regex:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var pattern = filter.Substring(6);
+                    var options = RegexOptions.IgnoreCase | RegexOptions.Singleline;
+                    try
+                    {
+                        visibleAssets = visibleAssets.FindAll(x =>
+                        {
+                            var matches = Regex.IsMatch(x.Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                                Regex.IsMatch(x.SubItems[1].Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                                Regex.IsMatch(x.SubItems[3].Text, pattern, options, TimeSpan.FromMilliseconds(250));
+                            return exclude ? !matches : matches;
+                        });
+                    }
+                    catch (ArgumentException e)
+                    {
+                        StatusStripUpdate(Localization.Format("Regex error: {0}", e.Message));
+                    }
+                    catch (RegexMatchTimeoutException)
+                    {
+                        StatusStripUpdate(Localization.Text("Regex match timed out."));
+                    }
+                }
+                else
+                {
+                    visibleAssets = visibleAssets.FindAll(x =>
+                    {
+                        var matches = x.Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            x.SubItems[1].Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            x.SubItems[3].Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+                        return exclude ? !matches : matches;
+                    });
+                }
             }
             assetListView.VirtualListSize = visibleAssets.Count;
             assetListView.EndUpdate();
