@@ -1,24 +1,29 @@
-﻿using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+﻿using SkiaSharp;
+using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace AssetStudio
 {
     public static class Texture2DExtensions
     {
-        public static Image<Bgra32> ConvertToImage(this Texture2D m_Texture2D, bool flip)
+        public static SKBitmap ConvertToImage(this Texture2D m_Texture2D, bool flip)
         {
             var converter = new Texture2DConverter(m_Texture2D);
-            var buff = BigArrayPool<byte>.Shared.Rent(m_Texture2D.m_Width * m_Texture2D.m_Height * 4);
+            var width = m_Texture2D.m_Width;
+            var height = m_Texture2D.m_Height;
+            var rowBytes = width * 4;
+            var buff = BigArrayPool<byte>.Shared.Rent(rowBytes * height);
             try
             {
                 if (converter.DecodeTexture2D(buff))
                 {
-                    var image = Image.LoadPixelData<Bgra32>(buff, m_Texture2D.m_Width, m_Texture2D.m_Height);
-                    if (flip)
+                    var image = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+                    var pixels = image.GetPixels();
+                    for (int y = 0; y < height; y++)
                     {
-                        image.Mutate(x => x.Flip(FlipMode.Vertical));
+                        var sourceRow = flip ? height - 1 - y : y;
+                        Marshal.Copy(buff, sourceRow * rowBytes, IntPtr.Add(pixels, y * image.RowBytes), rowBytes);
                     }
                     return image;
                 }
