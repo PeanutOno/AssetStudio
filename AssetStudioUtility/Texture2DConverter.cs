@@ -12,6 +12,7 @@ namespace AssetStudio
         private TextureFormat m_TextureFormat;
         private int[] version;
         private BuildTarget platform;
+        private byte[] platformBlob;
         private int outPutSize;
 
         public Texture2DConverter(Texture2D m_Texture2D)
@@ -22,6 +23,7 @@ namespace AssetStudio
             m_TextureFormat = m_Texture2D.m_TextureFormat;
             version = m_Texture2D.version;
             platform = m_Texture2D.platform;
+            platformBlob = m_Texture2D.m_PlatformBlob;
             outPutSize = m_Width * m_Height * 4;
         }
 
@@ -32,8 +34,13 @@ namespace AssetStudio
                 return false;
             }
             var flag = false;
-            var buff = BigArrayPool<byte>.Shared.Rent(reader.Size);
-            reader.GetData(buff);
+            var pooledBuff = BigArrayPool<byte>.Shared.Rent(reader.Size);
+            reader.GetData(pooledBuff);
+            var buff = pooledBuff;
+            if (platform == BuildTarget.Switch && Texture2DSwitchDeswizzler.TryUnswizzle(pooledBuff, reader.Size, m_Width, m_Height, m_TextureFormat, platformBlob, out var unswizzled))
+            {
+                buff = unswizzled;
+            }
             switch (m_TextureFormat)
             {
                 case TextureFormat.Alpha8: //test pass
@@ -209,7 +216,7 @@ namespace AssetStudio
                     flag = DecodeRGBA64(buff, bytes);
                     break;
             }
-            BigArrayPool<byte>.Shared.Return(buff);
+            BigArrayPool<byte>.Shared.Return(pooledBuff);
             return flag;
         }
 
