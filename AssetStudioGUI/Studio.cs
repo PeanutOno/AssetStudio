@@ -84,7 +84,7 @@ namespace AssetStudioGUI
 
         private static int ExtractBundleFile(FileReader reader, string savePath)
         {
-            StatusStripUpdate($"Decompressing {reader.FileName} ...");
+            StatusStripUpdate(Localization.Format("Decompressing {0} ...", reader.FileName));
             var bundleFile = new BundleFile(reader);
             reader.Dispose();
             if (bundleFile.fileList.Length > 0)
@@ -97,7 +97,7 @@ namespace AssetStudioGUI
 
         private static int ExtractWebDataFile(FileReader reader, string savePath)
         {
-            StatusStripUpdate($"Decompressing {reader.FileName} ...");
+            StatusStripUpdate(Localization.Format("Decompressing {0} ...", reader.FileName));
             var webFile = new WebFile(reader);
             reader.Dispose();
             if (webFile.fileList.Length > 0)
@@ -134,7 +134,7 @@ namespace AssetStudioGUI
 
         public static (string, List<TreeNode>) BuildAssetData()
         {
-            StatusStripUpdate("Building asset list...");
+            StatusStripUpdate(Localization.Text("Building asset list..."));
 
             string productName = null;
             var objectCount = assetsManager.assetsFileList.Sum(x => x.Objects.Count);
@@ -256,7 +256,7 @@ namespace AssetStudioGUI
 
             visibleAssets = exportableAssets;
 
-            StatusStripUpdate("Building tree structure...");
+            StatusStripUpdate(Localization.Text("Building tree structure..."));
 
             var treeNodeCollection = new List<TreeNode>();
             var treeNodeDictionary = new Dictionary<GameObject, GameObjectTreeNode>();
@@ -414,7 +414,7 @@ namespace AssetStudioGUI
                             break;
                     }
                     exportPath += Path.DirectorySeparatorChar;
-                    StatusStripUpdate($"[{exportedCount}/{toExportCount}] Exporting {asset.TypeString}: {asset.Text}");
+                    StatusStripUpdate(Localization.Format("[{0}/{1}] Exporting {2}: {3}", exportedCount, toExportCount, asset.TypeString, asset.Text));
                     try
                     {
                         switch (exportType)
@@ -441,17 +441,17 @@ namespace AssetStudioGUI
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"Export {asset.Type}:{asset.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                        MessageBox.Show(Localization.Format("Export {0}:{1} error\r\n{2}\r\n{3}", asset.Type, asset.Text, ex.Message, ex.StackTrace));
                     }
 
                     Progress.Report(++i, toExportCount);
                 }
 
-                var statusText = exportedCount == 0 ? "Nothing exported." : $"Finished exporting {exportedCount} assets.";
+                var statusText = exportedCount == 0 ? Localization.Text("Nothing exported.") : Localization.Format("Finished exporting {0} assets.", exportedCount);
 
                 if (toExportCount > exportedCount)
                 {
-                    statusText += $" {toExportCount - exportedCount} assets skipped (not extractable or files already exist)";
+                    statusText += " " + Localization.Format("{0} assets skipped (not extractable or files already exist)", toExportCount - exportedCount);
                 }
 
                 StatusStripUpdate(statusText);
@@ -547,18 +547,18 @@ namespace AssetStudioGUI
                         }
                         Directory.CreateDirectory(targetPath);
                         //导出FBX
-                        StatusStripUpdate($"Exporting {filename}.fbx");
+                        StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
                         try
                         {
                             ExportGameObject(j.gameObject, targetPath);
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show($"Export GameObject:{j.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                            MessageBox.Show(Localization.Format("Export GameObject:{0} error\r\n{1}\r\n{2}", j.Text, ex.Message, ex.StackTrace));
                         }
 
                         Progress.Report(++k, count);
-                        StatusStripUpdate($"Finished exporting {filename}.fbx");
+                        StatusStripUpdate(Localization.Format("Finished exporting {0}.fbx", filename));
                     }
                 }
                 if (Properties.Settings.Default.openAfterExport)
@@ -583,7 +583,7 @@ namespace AssetStudioGUI
             ThreadPool.QueueUserWorkItem(state =>
             {
                 Progress.Reset();
-                StatusStripUpdate($"Exporting {animator.Text}");
+                StatusStripUpdate(Localization.Format("Exporting {0}", animator.Text));
                 try
                 {
                     ExportAnimator(animator, exportPath, animationList);
@@ -592,11 +592,11 @@ namespace AssetStudioGUI
                         OpenFolderInExplorer(exportPath);
                     }
                     Progress.Report(1, 1);
-                    StatusStripUpdate($"Finished exporting {animator.Text}");
+                    StatusStripUpdate(Localization.Format("Finished exporting {0}", animator.Text));
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Export Animator:{animator.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                    MessageBox.Show(Localization.Format("Export Animator:{0} error\r\n{1}\r\n{2}", animator.Text, ex.Message, ex.StackTrace));
                     StatusStripUpdate("Error in export");
                 }
             });
@@ -615,15 +615,15 @@ namespace AssetStudioGUI
                     Progress.Reset();
                     foreach (var gameObject in gameObjects)
                     {
-                        StatusStripUpdate($"Exporting {gameObject.m_Name}");
+                        StatusStripUpdate(Localization.Format("Exporting {0}", gameObject.m_Name));
                         try
                         {
                             ExportGameObject(gameObject, exportPath, animationList);
-                            StatusStripUpdate($"Finished exporting {gameObject.m_Name}");
+                            StatusStripUpdate(Localization.Format("Finished exporting {0}", gameObject.m_Name));
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show($"Export GameObject:{gameObject.m_Name} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                            MessageBox.Show(Localization.Format("Export GameObject:{0} error\r\n{1}\r\n{2}", gameObject.m_Name, ex.Message, ex.StackTrace));
                             StatusStripUpdate("Error in export");
                         }
 
@@ -647,16 +647,16 @@ namespace AssetStudioGUI
             {
                 var name = Path.GetFileName(exportPath);
                 Progress.Reset();
-                StatusStripUpdate($"Exporting {name}");
+                StatusStripUpdate(Localization.Format("Exporting {0}", name));
                 try
                 {
                     ExportGameObjectMerge(gameObjects, exportPath, animationList);
                     Progress.Report(1, 1);
-                    StatusStripUpdate($"Finished exporting {name}");
+                    StatusStripUpdate(Localization.Format("Finished exporting {0}", name));
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Export Model:{name} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                    MessageBox.Show(Localization.Format("Export Model:{0} error\r\n{1}\r\n{2}", name, ex.Message, ex.StackTrace));
                     StatusStripUpdate("Error in export");
                 }
                 if (Properties.Settings.Default.openAfterExport)
@@ -686,7 +686,7 @@ namespace AssetStudioGUI
             if (!assemblyLoader.Loaded)
             {
                 var openFolderDialog = new OpenFolderDialog();
-                openFolderDialog.Title = "Select Assembly Folder";
+                openFolderDialog.Title = Localization.Text("Select Assembly Folder");
                 if (openFolderDialog.ShowDialog() == DialogResult.OK)
                 {
                     assemblyLoader.Load(openFolderDialog.Folder);

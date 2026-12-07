@@ -84,6 +84,7 @@ namespace AssetStudioGUI
         private string saveDirectoryBackup = string.Empty;
 
         private GUILogger logger;
+        private ToolStripMenuItem languageMenu;
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
@@ -91,7 +92,22 @@ namespace AssetStudioGUI
         public AssetStudioGUIForm()
         {
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
+            Localization.SetLanguage(Properties.Settings.Default.language);
             InitializeComponent();
+            Localization.Apply(this);
+            Localization.Apply(menuStrip1.Items);
+            Localization.Apply(contextMenuStrip1.Items);
+            languageMenu = new ToolStripMenuItem("Language");
+            foreach (var language in Localization.AvailableLanguages())
+            {
+                languageMenu.DropDownItems.Add(CreateLanguageItem(language.Name, language.Code));
+            }
+            optionsToolStripMenuItem.DropDownItems.Add(languageMenu);
+            Localization.Apply(menuStrip1.Items);
+            foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
+            {
+                item.Checked = (string)item.Tag == Localization.Language;
+            }
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
             delayTimer = new System.Timers.Timer(800);
             delayTimer.Elapsed += new ElapsedEventHandler(delayTimer_Elapsed);
@@ -104,6 +120,33 @@ namespace AssetStudioGUI
             Logger.Default = logger;
             Progress.Default = new Progress<int>(SetProgressBarValue);
             Studio.StatusStripUpdate = StatusStripUpdate;
+        }
+
+        private ToolStripMenuItem CreateLanguageItem(string text, string language)
+        {
+            var item = new ToolStripMenuItem(text) { Tag = language, CheckOnClick = true };
+            item.Click += (sender, args) => ChangeLanguage((string)((ToolStripMenuItem)sender).Tag);
+            return item;
+        }
+
+        private void ChangeLanguage(string language)
+        {
+            Localization.SetLanguage(language);
+            Properties.Settings.Default.language = Localization.Language;
+            Properties.Settings.Default.Save();
+            Localization.Apply(this);
+            Localization.Apply(menuStrip1.Items);
+            Localization.Apply(contextMenuStrip1.Items);
+            languageMenu.Text = Localization.Text("Language");
+            foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
+            {
+                item.Text = Localization.AvailableLanguages().FirstOrDefault(language => language.Code == (string)item.Tag).Name ?? (string)item.Tag;
+            }
+            foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
+            {
+                item.Checked = (string)item.Tag == Localization.Language;
+            }
+            toolStripStatusLabel1.Text = Localization.Text("Ready to go");
         }
 
         private void AssetStudioGUIForm_DragEnter(object sender, DragEventArgs e)
@@ -165,13 +208,13 @@ namespace AssetStudioGUI
             if (openFileDialog1.ShowDialog(this) == DialogResult.OK)
             {
                 var saveFolderDialog = new OpenFolderDialog();
-                saveFolderDialog.Title = "Select the save folder";
+                saveFolderDialog.Title = Localization.Text("Select the save folder");
                 if (saveFolderDialog.ShowDialog(this) == DialogResult.OK)
                 {
                     var fileNames = openFileDialog1.FileNames;
                     var savePath = saveFolderDialog.Folder;
                     var extractedCount = await Task.Run(() => ExtractFile(fileNames, savePath));
-                    StatusStripUpdate($"Finished extracting {extractedCount} files.");
+                    StatusStripUpdate(Localization.Format("Finished extracting {0} files.", extractedCount));
                 }
             }
         }
@@ -182,13 +225,13 @@ namespace AssetStudioGUI
             if (openFolderDialog.ShowDialog(this) == DialogResult.OK)
             {
                 var saveFolderDialog = new OpenFolderDialog();
-                saveFolderDialog.Title = "Select the save folder";
+                saveFolderDialog.Title = Localization.Text("Select the save folder");
                 if (saveFolderDialog.ShowDialog(this) == DialogResult.OK)
                 {
                     var path = openFolderDialog.Folder;
                     var savePath = saveFolderDialog.Folder;
                     var extractedCount = await Task.Run(() => ExtractFolder(path, savePath));
-                    StatusStripUpdate($"Finished extracting {extractedCount} files.");
+                    StatusStripUpdate(Localization.Format("Finished extracting {0} files.", extractedCount));
                 }
             }
         }
@@ -242,6 +285,7 @@ namespace AssetStudioGUI
                 {
                     CheckOnClick = true,
                     Name = type.ToString(),
+                    Tag = type,
                     Size = new Size(180, 22),
                     Text = type.ToString()
                 };
@@ -475,7 +519,7 @@ namespace AssetStudioGUI
 
         private void treeSearch_Enter(object sender, EventArgs e)
         {
-            if (treeSearch.Text == " Search ")
+            if (treeSearch.Text == Localization.Text(" Search "))
             {
                 treeSearch.Text = "";
                 treeSearch.ForeColor = SystemColors.WindowText;
@@ -486,7 +530,7 @@ namespace AssetStudioGUI
         {
             if (treeSearch.Text == "")
             {
-                treeSearch.Text = " Search ";
+                treeSearch.Text = Localization.Text(" Search ");
                 treeSearch.ForeColor = SystemColors.GrayText;
             }
         }
@@ -544,7 +588,7 @@ namespace AssetStudioGUI
 
         private void listSearch_Enter(object sender, EventArgs e)
         {
-            if (listSearch.Text == " Filter ")
+            if (listSearch.Text == Localization.Text(" Filter "))
             {
                 listSearch.Text = "";
                 listSearch.ForeColor = SystemColors.WindowText;
@@ -557,7 +601,7 @@ namespace AssetStudioGUI
             if (listSearch.Text == "")
             {
                 enableFiltering = false;
-                listSearch.Text = " Filter ";
+                listSearch.Text = Localization.Text(" Filter ");
                 listSearch.ForeColor = SystemColors.GrayText;
             }
         }
@@ -741,7 +785,7 @@ namespace AssetStudioGUI
             }
             catch (Exception e)
             {
-                MessageBox.Show($"Preview {assetItem.Type}:{assetItem.Text} error\r\n{e.Message}\r\n{e.StackTrace}");
+                MessageBox.Show(Localization.Format("Preview {0}:{1} error\r\n{2}\r\n{3}", assetItem.Type, assetItem.Text, e.Message, e.StackTrace));
             }
         }
 
@@ -1200,6 +1244,7 @@ namespace AssetStudioGUI
 
         private void StatusStripUpdate(string statusText)
         {
+            statusText = Localization.Text(statusText);
             if (InvokeRequired)
             {
                 BeginInvoke(new Action(() => { toolStripStatusLabel1.Text = statusText; }));
@@ -1235,7 +1280,7 @@ namespace AssetStudioGUI
             sortColumn = -1;
             reverseSort = false;
             enableFiltering = false;
-            listSearch.Text = " Filter ";
+            listSearch.Text = Localization.Text(" Filter ");
 
             var count = filterTypeToolStripMenuItem.DropDownItems.Count;
             for (var i = 1; i < count; i++)
@@ -1517,7 +1562,7 @@ namespace AssetStudioGUI
                     var item = (ToolStripMenuItem)filterTypeToolStripMenuItem.DropDownItems[i];
                     if (item.Checked)
                     {
-                        show.Add((ClassIDType)Enum.Parse(typeof(ClassIDType), item.Text));
+                        show.Add((ClassIDType)item.Tag);
                     }
                 }
                 visibleAssets = exportableAssets.FindAll(x => show.Contains(x.Type));
@@ -1526,7 +1571,7 @@ namespace AssetStudioGUI
             {
                 visibleAssets = exportableAssets;
             }
-            if (listSearch.Text != " Filter ")
+            if (listSearch.Text != Localization.Text(" Filter "))
             {
                 visibleAssets = visibleAssets.FindAll(
                     x => x.Text.IndexOf(listSearch.Text, StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -1615,7 +1660,7 @@ namespace AssetStudioGUI
             ERRCHECK(result);
             if (version < FMOD.VERSION.number)
             {
-                MessageBox.Show($"Error!  You are using an old version of FMOD {version:X}.  This program requires {FMOD.VERSION.number:X}.");
+                MessageBox.Show(Localization.Format("Error!  You are using an old version of FMOD {0:X}.  This program requires {1:X}.", version, FMOD.VERSION.number));
                 Application.Exit();
             }
 
@@ -1634,7 +1679,7 @@ namespace AssetStudioGUI
             timer.Stop();
             FMODprogressBar.Value = 0;
             FMODtimerLabel.Text = "0:00.0 / 0:00.0";
-            FMODstatusLabel.Text = "Stopped";
+            FMODstatusLabel.Text = Localization.Text("Stopped");
             FMODinfoLabel.Text = "";
 
             if (sound != null && sound.isValid())
@@ -1664,13 +1709,13 @@ namespace AssetStudioGUI
                     result = system.playSound(sound, null, false, out channel);
                     if (ERRCHECK(result)) { return; }
 
-                    FMODpauseButton.Text = "Pause";
+                    FMODpauseButton.Text = Localization.Text("Pause");
                 }
                 else
                 {
                     result = system.playSound(sound, null, false, out channel);
                     if (ERRCHECK(result)) { return; }
-                    FMODstatusLabel.Text = "Playing";
+                    FMODstatusLabel.Text = Localization.Text("Playing");
 
                     if (FMODprogressBar.Value > 0)
                     {
@@ -1706,14 +1751,14 @@ namespace AssetStudioGUI
 
                     if (paused)
                     {
-                        FMODstatusLabel.Text = "Playing";
-                        FMODpauseButton.Text = "Pause";
+                        FMODstatusLabel.Text = Localization.Text("Playing");
+                        FMODpauseButton.Text = Localization.Text("Pause");
                         timer.Start();
                     }
                     else
                     {
-                        FMODstatusLabel.Text = "Paused";
-                        FMODpauseButton.Text = "Resume";
+                        FMODstatusLabel.Text = Localization.Text("Paused");
+                        FMODpauseButton.Text = Localization.Text("Resume");
                         timer.Stop();
                     }
                 }
@@ -1739,8 +1784,8 @@ namespace AssetStudioGUI
                     timer.Stop();
                     FMODprogressBar.Value = 0;
                     FMODtimerLabel.Text = "0:00.0 / 0:00.0";
-                    FMODstatusLabel.Text = "Stopped";
-                    FMODpauseButton.Text = "Pause";
+                    FMODstatusLabel.Text = Localization.Text("Stopped");
+                    FMODpauseButton.Text = Localization.Text("Pause");
                 }
             }
         }
@@ -1853,7 +1898,7 @@ namespace AssetStudioGUI
 
             FMODtimerLabel.Text = $"{ms / 1000 / 60}:{ms / 1000 % 60}.{ms / 10 % 100} / {FMODlenms / 1000 / 60}:{FMODlenms / 1000 % 60}.{FMODlenms / 10 % 100}";
             FMODprogressBar.Value = (int)(ms * 1000 / FMODlenms);
-            FMODstatusLabel.Text = paused ? "Paused " : playing ? "Playing" : "Stopped";
+            FMODstatusLabel.Text = paused ? Localization.Text("Paused ") : playing ? Localization.Text("Playing") : Localization.Text("Stopped");
 
             if (system != null && channel != null)
             {

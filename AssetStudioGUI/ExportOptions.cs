@@ -9,14 +9,23 @@ namespace AssetStudioGUI
         public ExportOptions()
         {
             InitializeComponent();
+            foreach (Control control in panel1.Controls)
+            {
+                var radio = (RadioButton)control;
+                radio.Tag = (ImageFormat)Enum.Parse(typeof(ImageFormat), radio.Text, true);
+            }
+            Localization.Apply(this);
+            for (var i = 0; i < assetGroupOptions.Items.Count; i++)
+            {
+                assetGroupOptions.Items[i] = Localization.Text((string)assetGroupOptions.Items[i]);
+            }
             assetGroupOptions.SelectedIndex = Properties.Settings.Default.assetGroupOption;
             restoreExtensionName.Checked = Properties.Settings.Default.restoreExtensionName;
             converttexture.Checked = Properties.Settings.Default.convertTexture;
             convertAudio.Checked = Properties.Settings.Default.convertAudio;
-            var str = Properties.Settings.Default.convertType.ToString();
             foreach (Control c in panel1.Controls)
             {
-                if (c.Text == str)
+                if ((ImageFormat)c.Tag == Properties.Settings.Default.convertType)
                 {
                     ((RadioButton)c).Checked = true;
                     break;
@@ -48,7 +57,7 @@ namespace AssetStudioGUI
             {
                 if (((RadioButton)c).Checked)
                 {
-                    Properties.Settings.Default.convertType = (ImageFormat)Enum.Parse(typeof(ImageFormat), c.Text);
+                    Properties.Settings.Default.convertType = (ImageFormat)c.Tag;
                     break;
                 }
             }
