@@ -8,6 +8,7 @@ namespace AssetStudioGUI
         public Object Asset;
         public SerializedFile SourceFile;
         public string Container = string.Empty;
+        public string SourceGroup;
         public string TypeString;
         public long m_PathID;
         public long FullSize;
@@ -31,6 +32,7 @@ namespace AssetStudioGUI
             SubItems.AddRange(new[]
             {
                 Container, //Container
+                SourceGroup,
                 TypeString, //Type
                 m_PathID.ToString(), //PathID
                 FullSize.ToString(), //Size

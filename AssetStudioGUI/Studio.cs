@@ -142,6 +142,19 @@ namespace AssetStudioGUI
             var objectAssetItemDic = new Dictionary<Object, AssetItem>(objectCount);
             var containers = new List<(PPtr<Object>, string)>();
             var textureArrays = new List<AssetItem>();
+            var sourceFiles = assetsManager.assetsFileList
+                .Select(file => (File: file, Path: string.IsNullOrEmpty(file.originalPath) ? file.fullName : file.originalPath))
+                .ToList();
+            var duplicateSourceNames = sourceFiles
+                .GroupBy(source => Path.GetFileName(source.Path), StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Select(source => Path.GetFullPath(source.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+                .Select(group => group.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var sourceGroupLabels = sourceFiles.ToDictionary(
+                source => source.File,
+                source => duplicateSourceNames.Contains(Path.GetFileName(source.Path))
+                    ? $"{Path.GetFileName(source.Path)} ({Path.GetDirectoryName(source.Path)})"
+                    : Path.GetFileName(source.Path));
             int i = 0;
             Progress.Reset();
             foreach (var assetsFile in assetsManager.assetsFileList)
@@ -149,6 +162,7 @@ namespace AssetStudioGUI
                 foreach (var asset in assetsFile.Objects)
                 {
                     var assetItem = new AssetItem(asset);
+                    assetItem.SourceGroup = sourceGroupLabels[assetsFile];
                     objectAssetItemDic.Add(asset, assetItem);
                     assetItem.UniqueID = " #" + i;
                     var exportable = false;
@@ -266,7 +280,8 @@ namespace AssetStudioGUI
                     exportableAssets.Add(new AssetItem(texture)
                     {
                         Text = texture.m_Name,
-                        Container = arrayItem.Container
+                        Container = arrayItem.Container,
+                        SourceGroup = arrayItem.SourceGroup
                     });
                 }
             }
@@ -287,7 +302,14 @@ namespace AssetStudioGUI
             Progress.Reset();
             foreach (var assetsFile in assetsManager.assetsFileList)
             {
-                var fileNode = new TreeNode(assetsFile.fileName); //RootNode
+                var fileNode = new TreeNode(assetsFile.fileName);
+                TreeNode sourceNode = fileNode;
+                if (!string.IsNullOrEmpty(assetsFile.originalPath))
+                {
+                    sourceNode = new TreeNode(sourceGroupLabels[assetsFile]);
+                    sourceNode.Tag = fileNode;
+                    sourceNode.Nodes.Add(fileNode);
+                }
 
                 foreach (var obj in assetsFile.Objects)
                 {
@@ -345,7 +367,7 @@ namespace AssetStudioGUI
 
                 if (fileNode.Nodes.Count > 0)
                 {
-                    treeNodeCollection.Add(fileNode);
+                    treeNodeCollection.Add(sourceNode);
                 }
 
                 Progress.Report(++j, assetsFileCount);
@@ -540,54 +562,52 @@ namespace AssetStudioGUI
         {
             ThreadPool.QueueUserWorkItem(state =>
             {
-                var count = nodes.Cast<TreeNode>().Sum(x => x.Nodes.Count);
-                int k = 0;
-                Progress.Reset();
+                var rootObjects = new List<GameObjectTreeNode>();
                 foreach (TreeNode node in nodes)
                 {
-                    //遍历一级子节点
-                    foreach (GameObjectTreeNode j in node.Nodes)
+                    CollectRootGameObjects(node, rootObjects);
+                }
+                var count = rootObjects.Count;
+                int k = 0;
+                Progress.Reset();
+                foreach (var j in rootObjects)
+                {
+                    //收集所有子节点
+                    var gameObjects = new List<GameObject>();
+                    CollectNode(j, gameObjects);
+                    //跳过一些不需要导出的object
+                    if (gameObjects.All(x => x.m_SkinnedMeshRenderer == null && x.m_MeshFilter == null))
                     {
-                        //收集所有子节点
-                        var gameObjects = new List<GameObject>();
-                        CollectNode(j, gameObjects);
-                        //跳过一些不需要导出的object
-                        if (gameObjects.All(x => x.m_SkinnedMeshRenderer == null && x.m_MeshFilter == null))
-                        {
-                            Progress.Report(++k, count);
-                            continue;
-                        }
-                        //处理非法文件名
-                        var filename = FixFileName(j.Text);
-                        //每个文件存放在单独的文件夹
-                        var targetPath = $"{savePath}{filename}{Path.DirectorySeparatorChar}";
-                        //重名文件处理
-                        for (int i = 1; ; i++)
-                        {
-                            if (Directory.Exists(targetPath))
-                            {
-                                targetPath = $"{savePath}{filename} ({i}){Path.DirectorySeparatorChar}";
-                            }
-                            else
-                            {
-                                break;
-                            }
-                        }
-                        Directory.CreateDirectory(targetPath);
-                        //导出FBX
-                        StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
-                        try
-                        {
-                            ExportGameObject(j.gameObject, targetPath);
-                        }
-                        catch (Exception ex)
-                        {
-                            MessageBox.Show(Localization.Format("Export GameObject:{0} error\r\n{1}\r\n{2}", j.Text, ex.Message, ex.StackTrace));
-                        }
-
                         Progress.Report(++k, count);
-                        StatusStripUpdate(Localization.Format("Finished exporting {0}.fbx", filename));
+                        continue;
                     }
+
+                    var filename = FixFileName(j.Text);
+                    var targetPath = $"{savePath}{filename}{Path.DirectorySeparatorChar}";
+                    for (int i = 1; ; i++)
+                    {
+                        if (Directory.Exists(targetPath))
+                        {
+                            targetPath = $"{savePath}{filename} ({i}){Path.DirectorySeparatorChar}";
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
+                    Directory.CreateDirectory(targetPath);
+                    StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
+                    try
+                    {
+                        ExportGameObject(j.gameObject, targetPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(Localization.Format("Export GameObject:{0} error\r\n{1}\r\n{2}", j.Text, ex.Message, ex.StackTrace));
+                    }
+
+                    Progress.Report(++k, count);
+                    StatusStripUpdate(Localization.Format("Finished exporting {0}.fbx", filename));
                 }
                 if (Properties.Settings.Default.openAfterExport)
                 {
@@ -603,6 +623,19 @@ namespace AssetStudioGUI
             foreach (GameObjectTreeNode i in node.Nodes)
             {
                 CollectNode(i, gameObjects);
+            }
+        }
+
+        private static void CollectRootGameObjects(TreeNode node, List<GameObjectTreeNode> gameObjects)
+        {
+            if (node is GameObjectTreeNode gameObjectNode)
+            {
+                gameObjects.Add(gameObjectNode);
+                return;
+            }
+            foreach (TreeNode child in node.Nodes)
+            {
+                CollectRootGameObjects(child, gameObjects);
             }
         }
 

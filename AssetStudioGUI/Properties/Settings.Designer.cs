@@ -70,6 +70,30 @@ namespace AssetStudioGUI.Properties {
                 this["preprocessMesh"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool showSourceParents {
+            get {
+                return ((bool)(this["showSourceParents"]));
+            }
+            set {
+                this["showSourceParents"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool showAssetSourceColumn {
+            get {
+                return ((bool)(this["showAssetSourceColumn"]));
+            }
+            set {
+                this["showAssetSourceColumn"] = value;
+            }
+        }
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

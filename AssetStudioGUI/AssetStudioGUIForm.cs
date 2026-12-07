@@ -28,6 +28,7 @@ namespace AssetStudioGUI
     partial class AssetStudioGUIForm : Form
     {
         private AssetItem lastSelectedItem;
+        private readonly List<TreeNode> sceneTreeModel = new List<TreeNode>();
         private DirectBitmap imageTexture;
         private string tempClipboard;
 
@@ -87,6 +88,8 @@ namespace AssetStudioGUI
         private GUILogger logger;
         private DebugLogControl debugLogControl;
         private ToolStripMenuItem languageMenu;
+        private ToolStripMenuItem showSourceParentsMenuItem;
+        private ToolStripMenuItem showAssetSourceColumnMenuItem;
         private CancellationTokenSource loadCancellation;
 
         [DllImport("gdi32.dll")]
@@ -102,6 +105,21 @@ namespace AssetStudioGUI
             Localization.Apply(this);
             Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
+            showSourceParentsMenuItem = new ToolStripMenuItem("Show source file parents")
+            {
+                CheckOnClick = true,
+                Checked = Properties.Settings.Default.showSourceParents
+            };
+            showSourceParentsMenuItem.CheckedChanged += showSourceParentsMenuItem_CheckedChanged;
+            optionsToolStripMenuItem.DropDownItems.Insert(2, showSourceParentsMenuItem);
+            showAssetSourceColumnMenuItem = new ToolStripMenuItem("Show asset source column")
+            {
+                CheckOnClick = true,
+                Checked = Properties.Settings.Default.showAssetSourceColumn
+            };
+            showAssetSourceColumnMenuItem.CheckedChanged += showAssetSourceColumnMenuItem_CheckedChanged;
+            optionsToolStripMenuItem.DropDownItems.Insert(3, showAssetSourceColumnMenuItem);
+            UpdateAssetSourceColumn();
             var assetMapMenu = new ToolStripMenuItem("AssetMap");
             var saveAssetMapItem = new ToolStripMenuItem("Save current index...");
             saveAssetMapItem.Click += saveAssetMap_Click;
@@ -154,6 +172,7 @@ namespace AssetStudioGUI
             Localization.Apply(this);
             Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
+            Localization.Apply(optionsToolStripMenuItem.DropDownItems);
             languageMenu.Text = Localization.Text("Language");
             foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
             {
@@ -370,9 +389,8 @@ namespace AssetStudioGUI
 
             assetListView.VirtualListSize = visibleAssets.Count;
 
-            sceneTreeView.BeginUpdate();
-            sceneTreeView.Nodes.AddRange(treeNodeCollection.ToArray());
-            sceneTreeView.EndUpdate();
+            sceneTreeModel.AddRange(treeNodeCollection);
+            UpdateSceneTree();
             treeNodeCollection.Clear();
 
             classesListView.BeginUpdate();
@@ -405,7 +423,7 @@ namespace AssetStudioGUI
                 filterTypeToolStripMenuItem.DropDownItems.Add(typeItem);
             }
             allToolStripMenuItem.Checked = true;
-            var log = $"Finished loading {assetsManager.assetsFileList.Count} files with {assetListView.Items.Count} exportable assets";
+            var log = $"Finished loading {assetsManager.assetsFileList.Count} files with {visibleAssets.Count} exportable assets";
             var m_ObjectsCount = assetsManager.assetsFileList.Sum(x => x.m_Objects.Count);
             var objectsCount = assetsManager.assetsFileList.Sum(x => x.Objects.Count);
             if (m_ObjectsCount != objectsCount)
@@ -754,7 +772,7 @@ namespace AssetStudioGUI
             sortColumn = e.Column;
             assetListView.BeginUpdate();
             assetListView.SelectedIndices.Clear();
-            if (sortColumn == 4) //FullSize
+            if (sortColumn == 5) //FullSize
             {
                 visibleAssets.Sort((a, b) =>
                 {
@@ -763,7 +781,7 @@ namespace AssetStudioGUI
                     return reverseSort ? bsf.CompareTo(asf) : asf.CompareTo(bsf);
                 });
             }
-            else if (sortColumn == 3) // PathID
+            else if (sortColumn == 4) // PathID
             {
                 visibleAssets.Sort((x, y) =>
                 {
@@ -799,7 +817,11 @@ namespace AssetStudioGUI
 
             FMODreset();
 
-            lastSelectedItem = (AssetItem)e.Item;
+            lastSelectedItem = e.Item as AssetItem;
+            if (lastSelectedItem == null)
+            {
+                return;
+            }
 
             if (e.IsSelected)
             {
@@ -1391,6 +1413,7 @@ namespace AssetStudioGUI
             exportableAssets.Clear();
             visibleAssets.Clear();
             sceneTreeView.Nodes.Clear();
+            sceneTreeModel.Clear();
             assetListView.VirtualListSize = 0;
             assetListView.Items.Clear();
             classesListView.Items.Clear();
@@ -1436,6 +1459,11 @@ namespace AssetStudioGUI
         {
             if (e.Button == MouseButtons.Right && assetListView.SelectedIndices.Count > 0)
             {
+                var hitItem = assetListView.HitTest(e.Location).Item;
+                if (hitItem is not AssetItem)
+                {
+                    return;
+                }
                 goToSceneHierarchyToolStripMenuItem.Visible = false;
                 showOriginalFileToolStripMenuItem.Visible = false;
                 exportAnimatorwithselectedAnimationClipMenuItem.Visible = false;
@@ -1471,7 +1499,8 @@ namespace AssetStudioGUI
 
         private void showOriginalFileToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var selectasset = (AssetItem)assetListView.Items[assetListView.SelectedIndices[0]];
+            var selectasset = GetSelectedAssets().FirstOrDefault();
+            if (selectasset == null) return;
             var args = $"/select, \"{selectasset.SourceFile.originalPath ?? selectasset.SourceFile.fullName}\"";
             var pfi = new ProcessStartInfo("explorer.exe", args);
             Process.Start(pfi);
@@ -1593,7 +1622,8 @@ namespace AssetStudioGUI
 
         private void goToSceneHierarchyToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var selectasset = (AssetItem)assetListView.Items[assetListView.SelectedIndices[0]];
+            var selectasset = GetSelectedAssets().FirstOrDefault();
+            if (selectasset == null) return;
             if (selectasset.TreeNode != null)
             {
                 sceneTreeView.SelectedNode = selectasset.TreeNode;
@@ -1690,7 +1720,10 @@ namespace AssetStudioGUI
             var selectedAssets = new List<AssetItem>(assetListView.SelectedIndices.Count);
             foreach (int index in assetListView.SelectedIndices)
             {
-                selectedAssets.Add((AssetItem)assetListView.Items[index]);
+                if (assetListView.Items[index] is AssetItem asset)
+                {
+                    selectedAssets.Add(asset);
+                }
             }
 
             return selectedAssets;
@@ -1734,9 +1767,12 @@ namespace AssetStudioGUI
                     {
                         visibleAssets = visibleAssets.FindAll(x =>
                         {
-                            var matches = Regex.IsMatch(x.Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                var matches = Regex.IsMatch(x.Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                                Regex.IsMatch(x.SourceGroup, pattern, options, TimeSpan.FromMilliseconds(250)) ||
                                 Regex.IsMatch(x.SubItems[1].Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
-                                Regex.IsMatch(x.SubItems[3].Text, pattern, options, TimeSpan.FromMilliseconds(250));
+                                Regex.IsMatch(x.SubItems[2].Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                                Regex.IsMatch(x.SubItems[3].Text, pattern, options, TimeSpan.FromMilliseconds(250)) ||
+                                Regex.IsMatch(x.SubItems[4].Text, pattern, options, TimeSpan.FromMilliseconds(250));
                             return exclude ? !matches : matches;
                         });
                     }
@@ -1754,7 +1790,9 @@ namespace AssetStudioGUI
                     visibleAssets = visibleAssets.FindAll(x =>
                     {
                         var matches = x.Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            x.SourceGroup.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
                             x.SubItems[1].Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            x.SubItems[2].Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
                             x.SubItems[3].Text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
                         return exclude ? !matches : matches;
                     });
@@ -1762,6 +1800,53 @@ namespace AssetStudioGUI
             }
             assetListView.VirtualListSize = visibleAssets.Count;
             assetListView.EndUpdate();
+        }
+
+        private void UpdateSceneTree()
+        {
+            sceneTreeView.BeginUpdate();
+            sceneTreeView.Nodes.Clear();
+            foreach (var node in sceneTreeModel)
+            {
+                if (node.Tag is TreeNode fileNode)
+                {
+                    fileNode.Remove();
+                    if (Properties.Settings.Default.showSourceParents)
+                    {
+                        if (fileNode.Parent != node) node.Nodes.Add(fileNode);
+                        sceneTreeView.Nodes.Add(node);
+                    }
+                    else
+                    {
+                        sceneTreeView.Nodes.Add(fileNode);
+                    }
+                }
+                else
+                {
+                    sceneTreeView.Nodes.Add(node);
+                }
+            }
+            sceneTreeView.EndUpdate();
+        }
+
+        private void showSourceParentsMenuItem_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.showSourceParents = showSourceParentsMenuItem.Checked;
+            Properties.Settings.Default.Save();
+            assetListView.SelectedIndices.Clear();
+            UpdateSceneTree();
+        }
+
+        private void showAssetSourceColumnMenuItem_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.showAssetSourceColumn = showAssetSourceColumnMenuItem.Checked;
+            Properties.Settings.Default.Save();
+            UpdateAssetSourceColumn();
+        }
+
+        private void UpdateAssetSourceColumn()
+        {
+            columnHeaderSource.Width = Properties.Settings.Default.showAssetSourceColumn ? 130 : 0;
         }
 
         private void ExportAssets(ExportFilter type, ExportType exportType)

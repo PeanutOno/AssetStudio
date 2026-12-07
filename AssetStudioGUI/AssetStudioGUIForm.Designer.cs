@@ -95,6 +95,7 @@
             this.columnHeaderType = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.columnHeaderPathID = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.columnHeaderSize = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
+            this.columnHeaderSource = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.listSearch = new System.Windows.Forms.TextBox();
             this.tabPage3 = new System.Windows.Forms.TabPage();
             this.classesListView = new System.Windows.Forms.ListView();
@@ -685,6 +686,7 @@
             this.assetListView.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
             this.columnHeaderName,
             this.columnHeaderContainer,
+            this.columnHeaderSource,
             this.columnHeaderType,
             this.columnHeaderPathID,
             this.columnHeaderSize});
@@ -727,6 +729,11 @@
             // 
             this.columnHeaderSize.Text = "Size";
             this.columnHeaderSize.Width = 50;
+            //
+            // columnHeaderSource
+            //
+            this.columnHeaderSource.Text = "Source file";
+            this.columnHeaderSource.Width = 130;
             // 
             // listSearch
             // 
@@ -1202,6 +1209,7 @@
         private System.Windows.Forms.ListView assetListView;
         private System.Windows.Forms.ColumnHeader columnHeaderName;
         private System.Windows.Forms.ColumnHeader columnHeaderSize;
+        private System.Windows.Forms.ColumnHeader columnHeaderSource;
         private System.Windows.Forms.ColumnHeader columnHeaderType;
         private System.Windows.Forms.ToolStripMenuItem exportToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportAllAssetsMenuItem;
