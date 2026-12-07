@@ -47,7 +47,7 @@
   "Specify Unity version": "指定 Unity 版本",
   "Export settings": "导出设置",
   "Scene Hierarchy": "场景层级",
-  "Export all scene objects (split)": "导出场景全部对象（拆分）",
+  "Export all objects (split)": "导出全部对象（拆分）",
   "Export checked objects (split)": "导出勾选对象（拆分）",
   "Export checked objects (split) + selected AnimationClips from Asset List": "导出勾选对象（拆分）及资源列表所选动画片段",
   "Export checked objects (merge)": "导出勾选对象（合并）",
