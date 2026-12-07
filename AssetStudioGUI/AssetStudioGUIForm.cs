@@ -1,4 +1,4 @@
-﻿using AssetStudio;
+using AssetStudio;
 using Newtonsoft.Json;
 using OpenTK;
 using OpenTK.Graphics.OpenGL;
@@ -18,6 +18,7 @@ using System.Threading.Tasks;
 using System.Timers;
 using System.Windows.Forms;
 using static AssetStudioGUI.Studio;
+using DrawingColor = System.Drawing.Color;
 using Font = AssetStudio.Font;
 using Vector3 = OpenTK.Mathematics.Vector3;
 using Vector4 = OpenTK.Mathematics.Vector4;
@@ -92,6 +93,8 @@ namespace AssetStudioGUI
         private ToolStripMenuItem showAssetSourceColumnMenuItem;
         private ToolStripMenuItem viewMenu;
         private ToolStripMenuItem toolsMenu;
+        private ToolStripMenuItem themeMenu;
+        private ThemePalette palette;
         private ToolStripMenuItem filterTypeButton;
         private bool updatingTypeFilter;
         private ToolStripMenuItem allTypesFilterItem;
@@ -99,6 +102,26 @@ namespace AssetStudioGUI
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWCP_ROUND = 2;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        private static void SetDwmAttribute(IntPtr hwnd, int attribute, int value)
+        {
+            DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // Win11 系统窗口装饰：圆角与深色标题栏跟随系统主题，Win10 上调用无效
+            SetDwmAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            SetDwmAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, Application.IsDarkModeEnabled ? 1 : 0);
+        }
 
         public AssetStudioGUIForm()
         {
@@ -148,6 +171,15 @@ namespace AssetStudioGUI
             {
                 languageMenu.DropDownItems.Add(CreateLanguageItem(language.Name, language.Code));
             }
+            themeMenu = new ToolStripMenuItem("Theme");
+            foreach (var option in new[] { ("System", "Follow system"), ("Light", "Light"), ("Dark", "Dark") })
+            {
+                var themeItem = new ToolStripMenuItem(option.Item2) { Tag = option.Item1 };
+                themeItem.Checked = option.Item1 == Properties.Settings.Default.colorMode;
+                themeItem.Click += themeMenuItem_Click;
+                themeMenu.DropDownItems.Add(themeItem);
+            }
+            optionsToolStripMenuItem.DropDownItems.Add(themeMenu);
             optionsToolStripMenuItem.DropDownItems.Add(languageMenu);
             optionsToolStripMenuItem.Text = "Settings";
             optionsToolStripMenuItem.DropDownItems.Remove(showExpOpt);
@@ -194,6 +226,7 @@ namespace AssetStudioGUI
                 item.Checked = (string)item.Tag == Localization.Language;
             }
             UpdateTypeFilterButton();
+            ApplyTheme();
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
             delayTimer = new System.Timers.Timer(800);
             delayTimer.Elapsed += new ElapsedEventHandler(delayTimer_Elapsed);
@@ -209,6 +242,160 @@ namespace AssetStudioGUI
             Logger.Default = logger;
             Progress.Default = new Progress<int>(SetProgressBarValue);
             Studio.StatusStripUpdate = StatusStripUpdate;
+        }
+
+        private void ApplyTheme()
+        {
+            palette = Application.IsDarkModeEnabled ? ThemePalette.Dark : ThemePalette.Light;
+            // 高对比度模式下保留系统配色，不用自定义色板覆盖
+            if (SystemInformation.HighContrast)
+            {
+                return;
+            }
+
+            BackColor = palette.Canvas;
+            ForeColor = palette.Text;
+
+            var renderer = new ToolStripProfessionalRenderer(new ThemeColorTable(palette)) { RoundedEdges = false };
+            menuStrip1.Renderer = renderer;
+            contextMenuStrip1.Renderer = renderer;
+            statusStrip1.Renderer = renderer;
+            menuStrip1.BackColor = palette.Surface;
+            menuStrip1.ForeColor = palette.Text;
+            contextMenuStrip1.BackColor = palette.Surface;
+            contextMenuStrip1.ForeColor = palette.Text;
+
+            splitContainer1.BackColor = palette.Canvas;
+            splitContainer1.SplitterWidth = 6;
+            splitContainerPreviewLog.BackColor = palette.Canvas;
+            splitContainerPreviewLog.SplitterWidth = 6;
+
+            foreach (var page in new[] { tabPage1, tabPage2, tabPage3, tabPage4, tabPage5 })
+            {
+                page.BackColor = palette.Surface;
+                page.ForeColor = palette.Text;
+            }
+            tabControl1.ForeColor = palette.Text;
+            tabControl2.ForeColor = palette.Text;
+
+            sceneTreeView.BackColor = palette.Surface;
+            sceneTreeView.ForeColor = palette.Text;
+            assetListView.BackColor = palette.Surface;
+            assetListView.ForeColor = palette.Text;
+            classesListView.BackColor = palette.Surface;
+            classesListView.ForeColor = palette.Text;
+
+            foreach (var searchBox in new[] { treeSearch, listSearch })
+            {
+                searchBox.BackColor = palette.SearchField;
+                searchBox.ForeColor = palette.Muted;
+                searchBox.BorderStyle = BorderStyle.None;
+            }
+
+            // 深色下预览画布用近黑底色，避免浅灰块与深色外壳冲突
+            if (palette.IsDark)
+            {
+                previewPanel.BackColor = DrawingColor.FromArgb(30, 30, 30);
+                FMODpanel.BackColor = previewPanel.BackColor;
+            }
+            fontPreviewBox.BackColor = palette.Surface;
+            fontPreviewBox.ForeColor = palette.Text;
+
+            progressbarPanel.BackColor = palette.Canvas;
+            statusStrip1.BackColor = palette.Canvas;
+            statusStrip1.ForeColor = palette.Muted;
+            toolStripStatusLabel1.ForeColor = palette.Muted;
+            debugLogControl.ApplyTheme(palette.Surface, tabControl2.BackColor, palette.Border, palette.Text);
+        }
+
+        private DrawingColor SearchTextColor => SystemInformation.HighContrast ? SystemColors.WindowText : palette.Text;
+
+        private DrawingColor SearchMutedColor => SystemInformation.HighContrast ? SystemColors.GrayText : palette.Muted;
+
+        private void themeMenuItem_Click(object sender, EventArgs e)
+        {
+            var colorMode = (string)((ToolStripMenuItem)sender).Tag;
+            if (colorMode == Properties.Settings.Default.colorMode)
+            {
+                return;
+            }
+            Properties.Settings.Default.colorMode = colorMode;
+            Properties.Settings.Default.Save();
+            foreach (ToolStripMenuItem item in themeMenu.DropDownItems)
+            {
+                item.Checked = (string)item.Tag == colorMode;
+            }
+            // SetColorMode 只在启动时生效，询问是否立即重启
+            var answer = MessageBox.Show(this, Localization.Text("Restart to apply the new theme. Restart now?"), Text,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer == DialogResult.Yes)
+            {
+                Application.Restart();
+                Environment.Exit(0);
+            }
+        }
+
+        private sealed class ThemePalette
+        {
+            public static readonly ThemePalette Light = new ThemePalette(false, DrawingColor.FromArgb(255, 255, 255),
+                DrawingColor.FromArgb(243, 243, 243), DrawingColor.FromArgb(27, 27, 27), DrawingColor.FromArgb(97, 97, 97),
+                DrawingColor.FromArgb(230, 230, 230), DrawingColor.FromArgb(246, 246, 246),
+                DrawingColor.FromArgb(250, 250, 250));
+            public static readonly ThemePalette Dark = new ThemePalette(true, DrawingColor.FromArgb(32, 32, 32),
+                DrawingColor.FromArgb(28, 28, 28), DrawingColor.FromArgb(245, 245, 245), DrawingColor.FromArgb(168, 168, 168),
+                DrawingColor.FromArgb(58, 58, 58), DrawingColor.FromArgb(45, 45, 45),
+                DrawingColor.FromArgb(43, 43, 43));
+
+            private ThemePalette(bool isDark, DrawingColor surface, DrawingColor canvas, DrawingColor text, DrawingColor muted,
+                DrawingColor border, DrawingColor hover, DrawingColor searchField)
+            {
+                IsDark = isDark;
+                Surface = surface;
+                Canvas = canvas;
+                Text = text;
+                Muted = muted;
+                Border = border;
+                Hover = hover;
+                SearchField = searchField;
+            }
+
+            public bool IsDark { get; }
+            public DrawingColor Surface { get; }
+            public DrawingColor Canvas { get; }
+            public DrawingColor Text { get; }
+            public DrawingColor Muted { get; }
+            public DrawingColor Border { get; }
+            public DrawingColor Hover { get; }
+            public DrawingColor SearchField { get; }
+        }
+
+        private sealed class ThemeColorTable : ProfessionalColorTable
+        {
+            private readonly ThemePalette palette;
+
+            public ThemeColorTable(ThemePalette themePalette)
+            {
+                palette = themePalette;
+            }
+
+            public override DrawingColor MenuStripGradientBegin => palette.Surface;
+            public override DrawingColor MenuStripGradientEnd => palette.Surface;
+            public override DrawingColor StatusStripGradientBegin => palette.Canvas;
+            public override DrawingColor StatusStripGradientEnd => palette.Canvas;
+            public override DrawingColor ToolStripDropDownBackground => palette.Surface;
+            public override DrawingColor ImageMarginGradientBegin => palette.Surface;
+            public override DrawingColor ImageMarginGradientMiddle => palette.Surface;
+            public override DrawingColor ImageMarginGradientEnd => palette.Surface;
+            public override DrawingColor MenuBorder => palette.Border;
+            public override DrawingColor MenuItemBorder => palette.Border;
+            public override DrawingColor MenuItemSelected => palette.Hover;
+            public override DrawingColor MenuItemSelectedGradientBegin => palette.Hover;
+            public override DrawingColor MenuItemSelectedGradientEnd => palette.Hover;
+            public override DrawingColor MenuItemPressedGradientBegin => palette.Hover;
+            public override DrawingColor MenuItemPressedGradientMiddle => palette.Hover;
+            public override DrawingColor MenuItemPressedGradientEnd => palette.Hover;
+            public override DrawingColor SeparatorDark => palette.Border;
+            public override DrawingColor SeparatorLight => palette.Surface;
         }
 
         private ToolStripMenuItem CreateLanguageItem(string text, string language)
@@ -785,7 +972,7 @@ namespace AssetStudioGUI
             if (treeSearch.Text == Localization.Text(" Search "))
             {
                 treeSearch.Text = "";
-                treeSearch.ForeColor = SystemColors.WindowText;
+                treeSearch.ForeColor = SearchTextColor;
             }
         }
 
@@ -794,7 +981,7 @@ namespace AssetStudioGUI
             if (treeSearch.Text == "")
             {
                 treeSearch.Text = Localization.Text(" Search ");
-                treeSearch.ForeColor = SystemColors.GrayText;
+                treeSearch.ForeColor = SearchMutedColor;
             }
         }
 
@@ -854,7 +1041,7 @@ namespace AssetStudioGUI
             if (listSearch.Text == Localization.Text(" Filter "))
             {
                 listSearch.Text = "";
-                listSearch.ForeColor = SystemColors.WindowText;
+                listSearch.ForeColor = SearchTextColor;
                 enableFiltering = true;
             }
         }
@@ -865,7 +1052,7 @@ namespace AssetStudioGUI
             {
                 enableFiltering = false;
                 listSearch.Text = Localization.Text(" Filter ");
-                listSearch.ForeColor = SystemColors.GrayText;
+                listSearch.ForeColor = SearchMutedColor;
             }
         }
 

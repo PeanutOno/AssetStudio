@@ -14,6 +14,7 @@
   "Asset list filter": "资源列表筛选",
   "Include non-exportable assets": "同时列出不可导出的资源",
   "Debug Log": "调试日志",
+  "Clear": "清空",
   "Incremental loading": "增量加载",
   "Pre-process Mesh assets": "预处理 Mesh 资源",
   "Show source file parents": "显示场景来源父级",
@@ -152,5 +153,10 @@
   "Export animations": "导出动画",
   "Export skins": "导出蒙皮",
   "All nodes cast to bone": "所有节点均作为骨骼",
-  "Export all nodes": "导出所有节点"
+  "Export all nodes": "导出所有节点",
+  "Theme": "主题",
+  "Follow system": "跟随系统",
+  "Light": "浅色",
+  "Dark": "深色",
+  "Restart to apply the new theme. Restart now?": "主题更改需要重启才能生效，现在重启吗？"
 }
