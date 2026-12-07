@@ -220,6 +220,16 @@ namespace AssetStudioGUI
             fileToolStripMenuItem.DropDownItems.Insert(2, cancelLoadToolStripMenuItem);
             menuStrip1.Items.Clear();
             menuStrip1.Items.AddRange(new ToolStripItem[] { fileToolStripMenuItem, viewMenu, filterTypeButton, exportToolStripMenuItem, toolsMenu, optionsToolStripMenuItem });
+            foreach (ToolStripItem menuItem in menuStrip1.Items)
+            {
+                if (menuItem == filterTypeButton) continue;
+                // 切换到其他菜单时关闭资源列表筛选的下拉
+                menuItem.MouseEnter += (sender, args) => filterTypeButton.DropDown.Close();
+                if (menuItem is ToolStripMenuItem dropDownItem)
+                {
+                    dropDownItem.DropDownOpening += (sender, args) => filterTypeButton.DropDown.Close();
+                }
+            }
             Localization.Apply(menuStrip1.Items);
             foreach (ToolStripMenuItem item in languageMenu.DropDownItems)
             {
@@ -754,7 +764,12 @@ namespace AssetStudioGUI
         {
             BeginInvoke(new Action(() =>
             {
-                if (filterTypeButton.DropDown.Visible && !filterTypeButton.DropDown.Bounds.Contains(Cursor.Position))
+                var cursor = Cursor.Position;
+                var ownItemBounds = menuStrip1.RectangleToScreen(filterTypeButton.Bounds);
+                // 移回筛选菜单自身时保持打开，只有移出下拉和自身范围才关闭
+                if (filterTypeButton.DropDown.Visible
+                    && !filterTypeButton.DropDown.Bounds.Contains(cursor)
+                    && !ownItemBounds.Contains(cursor))
                 {
                     filterTypeButton.DropDown.Close();
                 }
