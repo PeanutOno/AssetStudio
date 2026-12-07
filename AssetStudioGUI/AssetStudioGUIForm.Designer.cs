@@ -59,6 +59,7 @@
             this.exportToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportAllAssetsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportSelectedAssetsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.exportSelectedAnimationClipsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exportFilteredAssetsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator3 = new System.Windows.Forms.ToolStripSeparator();
             this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -381,6 +382,7 @@
             this.exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.exportAllAssetsMenuItem,
             this.exportSelectedAssetsMenuItem,
+            this.exportSelectedAnimationClipsMenuItem,
             this.exportFilteredAssetsMenuItem,
             this.toolStripSeparator3,
             this.exportAnimatorWithSelectedAnimationClipToolStripMenuItem,
@@ -406,6 +408,13 @@
             this.exportSelectedAssetsMenuItem.Size = new System.Drawing.Size(284, 22);
             this.exportSelectedAssetsMenuItem.Text = "Selected assets";
             this.exportSelectedAssetsMenuItem.Click += new System.EventHandler(this.exportSelectedAssetsMenuItem_Click);
+            //
+            // exportSelectedAnimationClipsMenuItem
+            //
+            this.exportSelectedAnimationClipsMenuItem.Name = "exportSelectedAnimationClipsMenuItem";
+            this.exportSelectedAnimationClipsMenuItem.Size = new System.Drawing.Size(284, 22);
+            this.exportSelectedAnimationClipsMenuItem.Text = "Selected AnimationClips (.anim)";
+            this.exportSelectedAnimationClipsMenuItem.Click += new System.EventHandler(this.exportSelectedAnimationClipsMenuItem_Click);
             // 
             // exportFilteredAssetsMenuItem
             // 
@@ -1197,6 +1206,7 @@
         private System.Windows.Forms.ToolStripMenuItem exportToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportAllAssetsMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportSelectedAssetsMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem exportSelectedAnimationClipsMenuItem;
         private System.Windows.Forms.Panel previewPanel;
         private System.Windows.Forms.ProgressBar progressBar1;
         private System.Windows.Forms.StatusStrip statusStrip1;

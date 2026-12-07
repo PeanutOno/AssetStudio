@@ -1551,6 +1551,11 @@ namespace AssetStudioGUI
             ExportAssets(ExportFilter.Selected, ExportType.Convert);
         }
 
+        private void exportSelectedAnimationClipsMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Selected, ExportType.AnimationClip);
+        }
+
         private void exportFilteredAssetsMenuItem_Click(object sender, EventArgs e)
         {
             ExportAssets(ExportFilter.Filtered, ExportType.Convert);

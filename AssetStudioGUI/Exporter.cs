@@ -381,6 +381,21 @@ namespace AssetStudioGUI
             }
         }
 
+        public static bool ExportAnimationClip(AssetItem item, string exportPath)
+        {
+            if (item.Type != ClassIDType.AnimationClip)
+            {
+                return false;
+            }
+            var yaml = AssetStudioUtility.AnimationClipConverter.Convert((AnimationClip)item.Asset);
+            if (!TryExportFile(exportPath, item, ".anim", out var exportFullPath))
+            {
+                return false;
+            }
+            File.WriteAllText(exportFullPath, yaml, new UTF8Encoding(false));
+            return true;
+        }
+
         public static string FixFileName(string str)
         {
             if (str.Length >= 260) return Path.GetRandomFileName();

@@ -16,6 +16,7 @@ namespace AssetStudioGUI
     internal enum ExportType
     {
         Convert,
+        AnimationClip,
         Raw,
         Dump
     }
@@ -448,6 +449,12 @@ namespace AssetStudioGUI
                                 break;
                             case ExportType.Dump:
                                 if (ExportDumpFile(asset, exportPath))
+                                {
+                                    exportedCount++;
+                                }
+                                break;
+                            case ExportType.AnimationClip:
+                                if (ExportAnimationClip(asset, exportPath))
                                 {
                                     exportedCount++;
                                 }
