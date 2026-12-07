@@ -49,6 +49,18 @@ namespace AssetStudioGUI.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool incrementalLoading {
+            get {
+                return ((bool)(this["incrementalLoading"]));
+            }
+            set {
+                this["incrementalLoading"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool preprocessMesh {
             get {

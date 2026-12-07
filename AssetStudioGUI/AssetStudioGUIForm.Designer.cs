@@ -34,11 +34,15 @@
             this.fileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.loadFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.loadFolderToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.loadActionsSeparator = new System.Windows.Forms.ToolStripSeparator();
+            this.clearCacheToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.cancelLoadToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem1 = new System.Windows.Forms.ToolStripSeparator();
             this.extractFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.extractFolderToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.optionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.displayAll = new System.Windows.Forms.ToolStripMenuItem();
+            this.incrementalLoadingMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.preprocessMeshMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.enablePreview = new System.Windows.Forms.ToolStripMenuItem();
             this.displayInfo = new System.Windows.Forms.ToolStripMenuItem();
@@ -171,6 +175,9 @@
             this.fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.loadFileToolStripMenuItem,
             this.loadFolderToolStripMenuItem,
+            this.loadActionsSeparator,
+            this.clearCacheToolStripMenuItem,
+            this.cancelLoadToolStripMenuItem,
             this.toolStripMenuItem1,
             this.extractFileToolStripMenuItem,
             this.extractFolderToolStripMenuItem});
@@ -191,6 +198,26 @@
             this.loadFolderToolStripMenuItem.Size = new System.Drawing.Size(154, 22);
             this.loadFolderToolStripMenuItem.Text = "Load folder";
             this.loadFolderToolStripMenuItem.Click += new System.EventHandler(this.loadFolder_Click);
+            //
+            // loadActionsSeparator
+            //
+            this.loadActionsSeparator.Name = "loadActionsSeparator";
+            this.loadActionsSeparator.Size = new System.Drawing.Size(151, 6);
+            //
+            // clearCacheToolStripMenuItem
+            //
+            this.clearCacheToolStripMenuItem.Name = "clearCacheToolStripMenuItem";
+            this.clearCacheToolStripMenuItem.Size = new System.Drawing.Size(154, 22);
+            this.clearCacheToolStripMenuItem.Text = "Clear cache";
+            this.clearCacheToolStripMenuItem.Click += new System.EventHandler(this.clearCacheToolStripMenuItem_Click);
+            //
+            // cancelLoadToolStripMenuItem
+            //
+            this.cancelLoadToolStripMenuItem.Enabled = false;
+            this.cancelLoadToolStripMenuItem.Name = "cancelLoadToolStripMenuItem";
+            this.cancelLoadToolStripMenuItem.Size = new System.Drawing.Size(154, 22);
+            this.cancelLoadToolStripMenuItem.Text = "Cancel loading";
+            this.cancelLoadToolStripMenuItem.Click += new System.EventHandler(this.cancelLoadToolStripMenuItem_Click);
             // 
             // toolStripMenuItem1
             // 
@@ -215,6 +242,7 @@
             // 
             this.optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.displayAll,
+            this.incrementalLoadingMenuItem,
             this.preprocessMeshMenuItem,
             this.enablePreview,
             this.displayInfo,
@@ -233,6 +261,14 @@
             this.displayAll.ToolTipText = "Check this option will display all types assets. Not extractable assets can expor" +
     "t the RAW file.";
             this.displayAll.CheckedChanged += new System.EventHandler(this.displayAll_CheckedChanged);
+            //
+            // incrementalLoadingMenuItem
+            //
+            this.incrementalLoadingMenuItem.CheckOnClick = true;
+            this.incrementalLoadingMenuItem.Name = "incrementalLoadingMenuItem";
+            this.incrementalLoadingMenuItem.Size = new System.Drawing.Size(223, 22);
+            this.incrementalLoadingMenuItem.Text = "Incremental loading";
+            this.incrementalLoadingMenuItem.CheckedChanged += new System.EventHandler(this.incrementalLoadingMenuItem_CheckedChanged);
             //
             // preprocessMeshMenuItem
             //
@@ -1184,10 +1220,14 @@
         private System.Windows.Forms.Timer timer;
         private System.Windows.Forms.ToolStripMenuItem optionsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem displayAll;
+        private System.Windows.Forms.ToolStripMenuItem incrementalLoadingMenuItem;
         private System.Windows.Forms.ToolStripMenuItem preprocessMeshMenuItem;
         private System.Windows.Forms.ToolStripMenuItem enablePreview;
         private System.Windows.Forms.ToolStripMenuItem displayInfo;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem1;
+        private System.Windows.Forms.ToolStripSeparator loadActionsSeparator;
+        private System.Windows.Forms.ToolStripMenuItem clearCacheToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem cancelLoadToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem extractFileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem extractFolderToolStripMenuItem;
         private System.Windows.Forms.OpenFileDialog openFileDialog1;

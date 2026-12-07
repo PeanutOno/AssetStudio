@@ -86,6 +86,7 @@ namespace AssetStudioGUI
         private GUILogger logger;
         private DebugLogControl debugLogControl;
         private ToolStripMenuItem languageMenu;
+        private CancellationTokenSource loadCancellation;
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
@@ -117,6 +118,7 @@ namespace AssetStudioGUI
             displayAll.Checked = Properties.Settings.Default.displayAll;
             displayInfo.Checked = Properties.Settings.Default.displayInfo;
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
+            incrementalLoadingMenuItem.Checked = Properties.Settings.Default.incrementalLoading;
             preprocessMeshMenuItem.Checked = Properties.Settings.Default.preprocessMesh;
             assetsManager.PreprocessMesh = preprocessMeshMenuItem.Checked;
             FMODinit();
@@ -164,20 +166,24 @@ namespace AssetStudioGUI
 
         private async void AssetStudioGUIForm_DragDrop(object sender, DragEventArgs e)
         {
+            if (loadCancellation != null)
+            {
+                return;
+            }
+
             var paths = (string[])e.Data.GetData(DataFormats.FileDrop);
             if (paths.Length > 0)
             {
-                ResetForm();
+                ResetForm(!incrementalLoadingMenuItem.Checked);
                 assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
                 if (paths.Length == 1 && Directory.Exists(paths[0]))
                 {
-                    await Task.Run(() => assetsManager.LoadFolder(paths[0]));
+                    await LoadAssetsAsync(token => assetsManager.LoadFolder(paths[0], token));
                 }
                 else
                 {
-                    await Task.Run(() => assetsManager.LoadFiles(paths));
+                    await LoadAssetsAsync(token => assetsManager.LoadFiles(token, paths));
                 }
-                BuildAssetStructures();
             }
         }
 
@@ -186,11 +192,11 @@ namespace AssetStudioGUI
             openFileDialog1.InitialDirectory = openDirectoryBackup;
             if (openFileDialog1.ShowDialog(this) == DialogResult.OK)
             {
-                ResetForm();
+                ResetForm(!incrementalLoadingMenuItem.Checked);
                 openDirectoryBackup = Path.GetDirectoryName(openFileDialog1.FileNames[0]);
                 assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
-                await Task.Run(() => assetsManager.LoadFiles(openFileDialog1.FileNames));
-                BuildAssetStructures();
+                var files = openFileDialog1.FileNames;
+                await LoadAssetsAsync(token => assetsManager.LoadFiles(token, files));
             }
         }
 
@@ -200,12 +206,53 @@ namespace AssetStudioGUI
             openFolderDialog.InitialFolder = openDirectoryBackup;
             if (openFolderDialog.ShowDialog(this) == DialogResult.OK)
             {
-                ResetForm();
+                ResetForm(!incrementalLoadingMenuItem.Checked);
                 openDirectoryBackup = openFolderDialog.Folder;
                 assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
-                await Task.Run(() => assetsManager.LoadFolder(openFolderDialog.Folder));
-                BuildAssetStructures();
+                var folder = openFolderDialog.Folder;
+                await LoadAssetsAsync(token => assetsManager.LoadFolder(folder, token));
             }
+        }
+
+        private async Task LoadAssetsAsync(Action<CancellationToken> load)
+        {
+            loadCancellation = new CancellationTokenSource();
+            loadFileToolStripMenuItem.Enabled = false;
+            loadFolderToolStripMenuItem.Enabled = false;
+            clearCacheToolStripMenuItem.Enabled = false;
+            cancelLoadToolStripMenuItem.Enabled = true;
+            try
+            {
+                var cancellationToken = loadCancellation.Token;
+                await Task.Run(() => load(cancellationToken));
+                cancelLoadToolStripMenuItem.Enabled = false;
+                await BuildAssetStructures();
+            }
+            catch (OperationCanceledException)
+            {
+                await BuildAssetStructures();
+                StatusStripUpdate("Loading cancelled.");
+            }
+            finally
+            {
+                loadCancellation.Dispose();
+                loadCancellation = null;
+                loadFileToolStripMenuItem.Enabled = true;
+                loadFolderToolStripMenuItem.Enabled = true;
+                clearCacheToolStripMenuItem.Enabled = true;
+                cancelLoadToolStripMenuItem.Enabled = false;
+            }
+        }
+
+        private void clearCacheToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            ResetForm();
+            StatusStripUpdate("Cache cleared.");
+        }
+
+        private void cancelLoadToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            loadCancellation?.Cancel();
         }
 
         private async void extractFileToolStripMenuItem_Click(object sender, EventArgs e)
@@ -241,7 +288,7 @@ namespace AssetStudioGUI
             }
         }
 
-        private async void BuildAssetStructures()
+        private async Task BuildAssetStructures()
         {
             if (assetsManager.assetsFileList.Count == 0)
             {
@@ -1273,10 +1320,13 @@ namespace AssetStudioGUI
             debugLogControl.AppendLog(loggerEvent, message);
         }
 
-        private void ResetForm()
+        private void ResetForm(bool clearAssetsManager = true)
         {
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
-            assetsManager.Clear();
+            if (clearAssetsManager)
+            {
+                assetsManager.Clear();
+            }
             assemblyLoader.Clear();
             exportableAssets.Clear();
             visibleAssets.Clear();
@@ -1307,6 +1357,12 @@ namespace AssetStudioGUI
             }
 
             FMODreset();
+        }
+
+        private void incrementalLoadingMenuItem_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.incrementalLoading = incrementalLoadingMenuItem.Checked;
+            Properties.Settings.Default.Save();
         }
 
         private void preprocessMeshMenuItem_CheckedChanged(object sender, EventArgs e)
