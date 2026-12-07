@@ -102,6 +102,15 @@ namespace AssetStudioGUI
             Localization.Apply(this);
             Localization.Apply(menuStrip1.Items);
             Localization.Apply(contextMenuStrip1.Items);
+            var assetMapMenu = new ToolStripMenuItem("AssetMap");
+            var saveAssetMapItem = new ToolStripMenuItem("Save current index...");
+            saveAssetMapItem.Click += saveAssetMap_Click;
+            var compareAssetMapItem = new ToolStripMenuItem("Compare with index...");
+            compareAssetMapItem.Click += compareAssetMap_Click;
+            assetMapMenu.DropDownItems.Add(saveAssetMapItem);
+            assetMapMenu.DropDownItems.Add(compareAssetMapItem);
+            fileToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            fileToolStripMenuItem.DropDownItems.Add(assetMapMenu);
             languageMenu = new ToolStripMenuItem("Language");
             foreach (var language in Localization.AvailableLanguages())
             {
@@ -155,6 +164,56 @@ namespace AssetStudioGUI
                 item.Checked = (string)item.Tag == Localization.Language;
             }
             toolStripStatusLabel1.Text = Localization.Text("Ready to go");
+        }
+
+        private async void saveAssetMap_Click(object sender, EventArgs e)
+        {
+            if (assetsManager.assetsFileList.Count == 0)
+            {
+                MessageBox.Show(this, Localization.Text("Load Unity assets before creating an index."), "AssetMap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (var dialog = new SaveFileDialog { Filter = Localization.Text("AssetMap files (*.assetmap.json)|*.assetmap.json"), DefaultExt = "assetmap.json", AddExtension = true })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    StatusStripUpdate(Localization.Text("Creating AssetMap: calculating SHA-256 for all objects..."));
+                    var map = await Task.Run(() => AssetMapService.Create(assetsManager.assetsFileList));
+                    AssetMapService.Save(map, dialog.FileName);
+                    StatusStripUpdate(Localization.Format("AssetMap saved: {0} objects", map.Assets.Count));
+                }
+                catch (Exception exception)
+                {
+                    MessageBox.Show(this, exception.Message, Localization.Text("Unable to create AssetMap"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private async void compareAssetMap_Click(object sender, EventArgs e)
+        {
+            if (assetsManager.assetsFileList.Count == 0)
+            {
+                MessageBox.Show(this, Localization.Text("Load Unity assets before comparing an index."), "AssetMap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (var dialog = new OpenFileDialog { Filter = Localization.Text("AssetMap files (*.assetmap.json)|*.assetmap.json"), CheckFileExists = true })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    StatusStripUpdate(Localization.Text("Comparing AssetMap..."));
+                    var previous = await Task.Run(() => AssetMapService.Load(dialog.FileName));
+                    var current = await Task.Run(() => AssetMapService.Create(assetsManager.assetsFileList));
+                    var results = AssetMapService.Compare(previous, current);
+                    using (var resultsForm = new AssetMapResultsForm(results)) resultsForm.ShowDialog(this);
+                    StatusStripUpdate(Localization.Format("AssetMap comparison complete: {0} differences", results.Count));
+                }
+                catch (Exception exception)
+                {
+                    MessageBox.Show(this, exception.Message, Localization.Text("Unable to compare AssetMap"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private void AssetStudioGUIForm_DragEnter(object sender, DragEventArgs e)
