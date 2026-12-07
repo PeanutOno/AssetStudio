@@ -1733,7 +1733,9 @@ namespace AssetStudioGUI
         {
             if (progressBarHost != null)
             {
-                progressBarHost.Width = Math.Max(0, splitContainer1.SplitterDistance - 4);
+                var width = Math.Max(0, splitContainer1.SplitterDistance - 4);
+                progressBarHost.Width = width;
+                progressBar1.Width = width;
             }
         }
 
