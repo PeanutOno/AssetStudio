@@ -39,6 +39,7 @@
             this.extractFolderToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.optionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.displayAll = new System.Windows.Forms.ToolStripMenuItem();
+            this.preprocessMeshMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.enablePreview = new System.Windows.Forms.ToolStripMenuItem();
             this.displayInfo = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem14 = new System.Windows.Forms.ToolStripMenuItem();
@@ -214,6 +215,7 @@
             // 
             this.optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.displayAll,
+            this.preprocessMeshMenuItem,
             this.enablePreview,
             this.displayInfo,
             this.toolStripMenuItem14,
@@ -231,6 +233,14 @@
             this.displayAll.ToolTipText = "Check this option will display all types assets. Not extractable assets can expor" +
     "t the RAW file.";
             this.displayAll.CheckedChanged += new System.EventHandler(this.displayAll_CheckedChanged);
+            //
+            // preprocessMeshMenuItem
+            //
+            this.preprocessMeshMenuItem.CheckOnClick = true;
+            this.preprocessMeshMenuItem.Name = "preprocessMeshMenuItem";
+            this.preprocessMeshMenuItem.Size = new System.Drawing.Size(223, 22);
+            this.preprocessMeshMenuItem.Text = "Pre-process Mesh assets";
+            this.preprocessMeshMenuItem.CheckedChanged += new System.EventHandler(this.preprocessMeshMenuItem_CheckedChanged);
             // 
             // enablePreview
             // 
@@ -1174,6 +1184,7 @@
         private System.Windows.Forms.Timer timer;
         private System.Windows.Forms.ToolStripMenuItem optionsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem displayAll;
+        private System.Windows.Forms.ToolStripMenuItem preprocessMeshMenuItem;
         private System.Windows.Forms.ToolStripMenuItem enablePreview;
         private System.Windows.Forms.ToolStripMenuItem displayInfo;
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem1;

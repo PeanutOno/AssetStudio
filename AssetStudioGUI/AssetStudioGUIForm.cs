@@ -117,6 +117,8 @@ namespace AssetStudioGUI
             displayAll.Checked = Properties.Settings.Default.displayAll;
             displayInfo.Checked = Properties.Settings.Default.displayInfo;
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
+            preprocessMeshMenuItem.Checked = Properties.Settings.Default.preprocessMesh;
+            assetsManager.PreprocessMesh = preprocessMeshMenuItem.Checked;
             FMODinit();
 
             logger = new GUILogger(StatusStripUpdate, LogToDebugWindow);
@@ -1054,6 +1056,7 @@ namespace AssetStudioGUI
 
         private void PreviewMesh(Mesh m_Mesh)
         {
+            m_Mesh.ProcessData();
             if (m_Mesh.m_VertexCount > 0)
             {
                 viewMatrixData = Matrix4.CreateRotationY(-(float)Math.PI / 4) * Matrix4.CreateRotationX(-(float)Math.PI / 6);
@@ -1304,6 +1307,13 @@ namespace AssetStudioGUI
             }
 
             FMODreset();
+        }
+
+        private void preprocessMeshMenuItem_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.preprocessMesh = preprocessMeshMenuItem.Checked;
+            Properties.Settings.Default.Save();
+            assetsManager.PreprocessMesh = preprocessMeshMenuItem.Checked;
         }
 
         private void assetListView_MouseClick(object sender, MouseEventArgs e)

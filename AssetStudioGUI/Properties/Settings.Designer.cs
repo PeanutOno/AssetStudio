@@ -46,6 +46,18 @@ namespace AssetStudioGUI.Properties {
                 this["displayAll"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool preprocessMesh {
+            get {
+                return ((bool)(this["preprocessMesh"]));
+            }
+            set {
+                this["preprocessMesh"] = value;
+            }
+        }
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

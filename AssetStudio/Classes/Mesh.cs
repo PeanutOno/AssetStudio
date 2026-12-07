@@ -446,6 +446,7 @@ namespace AssetStudio
 
     public sealed class Mesh : NamedObject
     {
+        private bool isProcessed;
         private bool m_Use16BitIndices = true;
         public SubMesh[] m_SubMeshes;
         private uint[] m_IndexBuffer;
@@ -677,11 +678,18 @@ namespace AssetStudio
                 m_StreamData = new StreamingInfo(reader);
             }
 
-            ProcessData();
+            if (assetsFile.assetsManager.PreprocessMesh)
+            {
+                ProcessData();
+            }
         }
 
-        private void ProcessData()
+        public void ProcessData()
         {
+            if (isProcessed)
+            {
+                return;
+            }
             if (!string.IsNullOrEmpty(m_StreamData?.path))
             {
                 if (m_VertexData.m_VertexCount > 0)
@@ -701,6 +709,7 @@ namespace AssetStudio
             }
 
             GetTriangles();
+            isProcessed = true;
         }
 
         private void ReadVertexData()
