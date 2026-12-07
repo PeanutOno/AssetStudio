@@ -1741,7 +1741,10 @@ namespace AssetStudioGUI
 
         private void StatusStripUpdate(string statusText)
         {
-            statusText = Localization.Text(statusText);
+            statusText = Localization.Text(statusText)
+                .Replace("\r\n", " ")
+                .Replace('\r', ' ')
+                .Replace('\n', ' ');
             if (InvokeRequired)
             {
                 BeginInvoke(new Action(() => { toolStripStatusLabel1.Text = statusText; }));
