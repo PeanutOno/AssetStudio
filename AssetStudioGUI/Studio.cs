@@ -140,6 +140,7 @@ namespace AssetStudioGUI
             var objectCount = assetsManager.assetsFileList.Sum(x => x.Objects.Count);
             var objectAssetItemDic = new Dictionary<Object, AssetItem>(objectCount);
             var containers = new List<(PPtr<Object>, string)>();
+            var textureArrays = new List<AssetItem>();
             int i = 0;
             Progress.Reset();
             foreach (var assetsFile in assetsManager.assetsFileList)
@@ -159,6 +160,13 @@ namespace AssetStudioGUI
                             if (!string.IsNullOrEmpty(m_Texture2D.m_StreamData?.path))
                                 assetItem.FullSize = asset.byteSize + m_Texture2D.m_StreamData.size;
                             assetItem.Text = m_Texture2D.m_Name;
+                            exportable = true;
+                            break;
+                        case Texture2DArray m_Texture2DArray:
+                            if (!string.IsNullOrEmpty(m_Texture2DArray.m_StreamData?.path))
+                                assetItem.FullSize = asset.byteSize + m_Texture2DArray.m_StreamData.size;
+                            assetItem.Text = m_Texture2DArray.m_Name;
+                            textureArrays.Add(assetItem);
                             exportable = true;
                             break;
                         case AudioClip m_AudioClip:
@@ -246,6 +254,19 @@ namespace AssetStudioGUI
                 if (pptr.TryGet(out var obj))
                 {
                     objectAssetItemDic[obj].Container = container;
+                }
+            }
+            foreach (var arrayItem in textureArrays)
+            {
+                var textureArray = (Texture2DArray)arrayItem.Asset;
+                for (var layer = 0; layer < textureArray.m_Depth; layer++)
+                {
+                    var texture = new Texture2D(textureArray, layer);
+                    exportableAssets.Add(new AssetItem(texture)
+                    {
+                        Text = texture.m_Name,
+                        Container = arrayItem.Container
+                    });
                 }
             }
             foreach (var tmp in exportableAssets)

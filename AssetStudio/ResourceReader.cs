@@ -12,6 +12,18 @@ namespace AssetStudio
         private BinaryReader reader;
 
         public int Size { get => (int)size; }
+        public long Offset => offset;
+
+        public ResourceReader Slice(long relativeOffset, long sliceSize)
+        {
+            if (relativeOffset < 0 || relativeOffset > size || sliceSize < 0 || sliceSize > size - relativeOffset)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(relativeOffset));
+            }
+            return needSearch
+                ? new ResourceReader(path, assetsFile, offset + relativeOffset, sliceSize)
+                : new ResourceReader(reader, offset + relativeOffset, sliceSize);
+        }
 
         public ResourceReader(string path, SerializedFile assetsFile, long offset, long size)
         {

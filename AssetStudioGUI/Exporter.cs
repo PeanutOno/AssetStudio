@@ -252,7 +252,10 @@ namespace AssetStudioGUI
         {
             if (!TryExportFile(exportPath, item, ".dat", out var exportFullPath))
                 return false;
-            File.WriteAllBytes(exportFullPath, item.Asset.GetRawData());
+            var data = item.Asset is Texture2D texture && item.Type == ClassIDType.Texture2DArrayImage
+                ? texture.image_data.GetData()
+                : item.Asset.GetRawData();
+            File.WriteAllBytes(exportFullPath, data);
             return true;
         }
 
@@ -348,6 +351,7 @@ namespace AssetStudioGUI
             switch (item.Type)
             {
                 case ClassIDType.Texture2D:
+                case ClassIDType.Texture2DArrayImage:
                     return ExportTexture2D(item, exportPath);
                 case ClassIDType.AudioClip:
                     return ExportAudioClip(item, exportPath);

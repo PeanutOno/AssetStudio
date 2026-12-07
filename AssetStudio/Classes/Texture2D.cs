@@ -65,6 +65,32 @@ namespace AssetStudio
         public ResourceReader image_data;
         public StreamingInfo m_StreamData;
 
+        public Texture2D(Texture2DArray textureArray, int layer) : base()
+        {
+            if (textureArray.m_Depth <= 0 || layer < 0 || layer >= textureArray.m_Depth)
+            {
+                throw new ArgumentOutOfRangeException(nameof(layer));
+            }
+            reader = textureArray.reader;
+            assetsFile = textureArray.assetsFile;
+            version = textureArray.version;
+            platform = textureArray.platform;
+            serializedType = textureArray.serializedType;
+            m_Name = $"{textureArray.m_Name}_{layer + 1}";
+            type = ClassIDType.Texture2DArrayImage;
+            m_PathID = textureArray.m_PathID;
+            m_Width = textureArray.m_Width;
+            m_Height = textureArray.m_Height;
+            m_TextureFormat = textureArray.m_Format.ToTextureFormat();
+            m_MipCount = textureArray.m_MipCount;
+            m_MipMap = m_MipCount > 1;
+            m_TextureSettings = textureArray.m_TextureSettings;
+            m_StreamData = textureArray.m_StreamData;
+            m_CompleteImageSize = (uint)(textureArray.image_data.Size / textureArray.m_Depth);
+            image_data = textureArray.image_data.Slice((long)layer * m_CompleteImageSize, m_CompleteImageSize);
+            byteSize = m_CompleteImageSize;
+        }
+
         public Texture2D(ObjectReader reader) : base(reader)
         {
             m_Width = reader.ReadInt32();
