@@ -214,6 +214,7 @@ namespace AssetStudio
         public Color Emissive { get; set; }
         public Color Reflection { get; set; }
         public float Shininess { get; set; }
+        public float Metallic { get; set; }
         public float Transparency { get; set; }
         public List<ImportedMaterialTexture> Textures { get; set; }
     }

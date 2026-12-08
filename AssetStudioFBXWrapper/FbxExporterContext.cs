@@ -311,7 +311,7 @@ namespace AssetStudio.FbxInterop
                             var specular = mat.Specular;
                             var reflection = mat.Reflection;
 
-                            pMat = AsFbxCreateMaterial(_pContext, mat.Name, in diffuse, in ambient, in emissive, in specular, in reflection, mat.Shininess, mat.Transparency);
+                            pMat = AsFbxCreateMaterial(_pContext, mat.Name, in diffuse, in ambient, in emissive, in specular, in reflection, mat.Shininess, mat.Metallic, mat.Transparency);
 
                             _createdMaterials.Add(new KeyValuePair<string, IntPtr>(mat.Name, pMat));
                         }
@@ -333,6 +333,8 @@ namespace AssetStudio.FbxInterop
                                     case 1:
                                     case 2:
                                     case 3:
+                                    case 4:
+                                    case 5:
                                         {
                                             AsFbxLinkTexture(texture.Dest, pTexture, pMat, texture.Offset.X, texture.Offset.Y, texture.Scale.X, texture.Scale.Y);
                                             hasTexture = true;

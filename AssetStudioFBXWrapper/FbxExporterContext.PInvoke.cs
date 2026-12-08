@@ -167,11 +167,11 @@ namespace AssetStudio.FbxInterop
         [DllImport(FbxDll.DllName, CallingConvention = CallingConvention.Winapi)]
         private static extern void AsFbxMeshCreateElementMaterial(IntPtr mesh);
 
-        private static IntPtr AsFbxCreateMaterial(IntPtr pContext, string matName, in Color diffuse, in Color ambient, in Color emissive, in Color specular, in Color reflection, float shininess, float transparency)
+        private static IntPtr AsFbxCreateMaterial(IntPtr pContext, string matName, in Color diffuse, in Color ambient, in Color emissive, in Color specular, in Color reflection, float shininess, float metallic, float transparency)
         {
             using (var matNameUtf8 = new Utf8StringHandle(matName))
             {
-                return AsFbxCreateMaterial(pContext, matNameUtf8.DangerousGetHandle(), diffuse.R, diffuse.G, diffuse.B, ambient.R, ambient.G, ambient.B, emissive.R, emissive.G, emissive.B, specular.R, specular.G, specular.B, reflection.R, reflection.G, reflection.B, shininess, transparency);
+                return AsFbxCreateMaterial(pContext, matNameUtf8.DangerousGetHandle(), diffuse.R, diffuse.G, diffuse.B, ambient.R, ambient.G, ambient.B, emissive.R, emissive.G, emissive.B, specular.R, specular.G, specular.B, reflection.R, reflection.G, reflection.B, shininess, metallic, transparency);
             }
         }
 
@@ -182,7 +182,7 @@ namespace AssetStudio.FbxInterop
             float emissiveR, float emissiveG, float emissiveB,
             float specularR, float specularG, float specularB,
             float reflectR, float reflectG, float reflectB,
-            float shininess, float transparency);
+            float shininess, float metallic, float transparency);
 
         [DllImport(FbxDll.DllName, CallingConvention = CallingConvention.Winapi)]
         private static extern int AsFbxAddMaterialToFrame(IntPtr frameNode, IntPtr material);

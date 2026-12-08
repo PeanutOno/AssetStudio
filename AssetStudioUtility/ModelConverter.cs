@@ -690,6 +690,7 @@ namespace AssetStudio
                 iMat.Specular = new Color(0.2f, 0.2f, 0.2f, 1);
                 iMat.Reflection = new Color(0, 0, 0, 1);
                 iMat.Shininess = 20f;
+                iMat.Metallic = 0f;
                 iMat.Transparency = 0f;
                 foreach (var col in mat.m_SavedProperties.m_Colors)
                 {
@@ -720,6 +721,10 @@ namespace AssetStudio
                         case "_Shininess":
                             iMat.Shininess = flt.Value;
                             break;
+                        case "_Metallic":
+                        case "_Metalness":
+                            iMat.Metallic = flt.Value;
+                            break;
                         case "_Transparency":
                             iMat.Transparency = flt.Value;
                             break;
@@ -738,15 +743,12 @@ namespace AssetStudio
                     var texture = new ImportedMaterialTexture();
                     iMat.Textures.Add(texture);
 
-                    int dest = -1;
-                    if (texEnv.Key == "_MainTex")
-                        dest = 0;
-                    else if (texEnv.Key == "_BumpMap")
-                        dest = 3;
-                    else if (texEnv.Key.Contains("Specular"))
-                        dest = 2;
-                    else if (texEnv.Key.Contains("Normal"))
-                        dest = 1;
+                    int dest = GetMaterialTextureDestination(texEnv.Key);
+
+                    if (dest < 0)
+                    {
+                        continue;
+                    }
 
                     texture.Dest = dest;
 
@@ -786,6 +788,39 @@ namespace AssetStudio
                 iMat = new ImportedMaterial();
             }
             return iMat;
+        }
+
+        private static int GetMaterialTextureDestination(string propertyName)
+        {
+            switch (propertyName.ToLowerInvariant())
+            {
+                case "_maintex":
+                case "_basemap":
+                case "_basecolormap":
+                case "_albedo":
+                case "_albedomap":
+                case "_diffuse":
+                case "_diffusemap":
+                    return 0;
+                case "_normalmap":
+                    return 1;
+                case "_specularmap":
+                case "_specglossmap":
+                case "_metallicglossmap":
+                case "_metallicmap":
+                case "_metalnessmap":
+                    return 2;
+                case "_bumpmap":
+                    return 3;
+                case "_emissionmap":
+                case "_emissivemap":
+                    return 4;
+                case "_occlusionmap":
+                case "_ambientocclusionmap":
+                    return 5;
+                default:
+                    return -1;
+            }
         }
 
         private void ConvertTexture2D(Texture2D m_Texture2D, string name)

@@ -402,6 +402,12 @@ AS_API(void) AsFbxLinkTexture(int32_t dest, FbxFileTexture* pTexture, FbxSurface
 	case 3:
 		pProp = &pMaterial->Bump;
 		break;
+	case 4:
+		pProp = &pMaterial->Emissive;
+		break;
+	case 5:
+		pProp = &pMaterial->Ambient;
+		break;
 	default:
 		pProp = nullptr;
 		break;
@@ -560,7 +566,7 @@ AS_API(FbxSurfacePhong*) AsFbxCreateMaterial(AsFbxContext* pContext, const char*
 	float emissiveR, float emissiveG, float emissiveB,
 	float specularR, float specularG, float specularB,
 	float reflectR, float reflectG, float reflectB,
-	float shininess, float transparency)
+	float shininess, float metallic, float transparency)
 {
 	if (pContext == nullptr || pContext->pScene == nullptr)
 	{
@@ -577,7 +583,11 @@ AS_API(FbxSurfacePhong*) AsFbxCreateMaterial(AsFbxContext* pContext, const char*
 	pMat->Diffuse.Set(FbxDouble3(diffuseR, diffuseG, diffuseB));
 	pMat->Ambient.Set(FbxDouble3(ambientR, ambientG, ambientB));
 	pMat->Emissive.Set(FbxDouble3(emissiveR, emissiveG, emissiveB));
-	pMat->Specular.Set(FbxDouble3(specularR, specularG, specularB));
+	const auto metallicFactor = FbxClamp(static_cast<double>(metallic), 0.0, 1.0);
+	pMat->Specular.Set(FbxDouble3(
+		specularR * (1.0 - metallicFactor) + diffuseR * metallicFactor,
+		specularG * (1.0 - metallicFactor) + diffuseG * metallicFactor,
+		specularB * (1.0 - metallicFactor) + diffuseB * metallicFactor));
 	pMat->Reflection.Set(FbxDouble3(reflectR, reflectG, reflectB));
 	pMat->Shininess.Set(FbxDouble(shininess));
 	pMat->TransparencyFactor.Set(FbxDouble(transparency));

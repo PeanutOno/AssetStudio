@@ -84,7 +84,7 @@ AS_API(fbxsdk::FbxSurfacePhong*) AsFbxCreateMaterial(AsFbxContext* pContext, con
 	float emissiveR, float emissiveG, float emissiveB,
 	float specularR, float specularG, float specularB,
 	float reflectR, float reflectG, float reflectB,
-	float shininess, float transparency);
+	float shininess, float metallic, float transparency);
 
 AS_API(int32_t) AsFbxAddMaterialToFrame(fbxsdk::FbxNode* pFrameNode, fbxsdk::FbxSurfacePhong* pMaterial);
 
