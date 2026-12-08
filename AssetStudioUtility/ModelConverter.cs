@@ -22,11 +22,16 @@ namespace AssetStudio
         private Dictionary<uint, string> bonePathHash = new Dictionary<uint, string>();
         private Dictionary<Texture2D, string> textureNameDictionary = new Dictionary<Texture2D, string>();
         private Dictionary<Transform, ImportedFrame> transformDictionary = new Dictionary<Transform, ImportedFrame>();
+        private HashSet<Transform> exportTransforms;
         Dictionary<uint, string> morphChannelNames = new Dictionary<uint, string>();
 
-        public ModelConverter(GameObject m_GameObject, ImageFormat imageFormat, AnimationClip[] animationList = null)
+        public ModelConverter(GameObject m_GameObject, ImageFormat imageFormat, AnimationClip[] animationList = null, bool filterEmptyNodes = false)
         {
             this.imageFormat = imageFormat;
+            if (filterEmptyNodes)
+            {
+                exportTransforms = CollectExportTransforms(m_GameObject.m_Transform);
+            }
             if (m_GameObject.m_Animator != null)
             {
                 InitWithAnimator(m_GameObject.m_Animator);
@@ -185,6 +190,9 @@ namespace AssetStudio
 
         private void ConvertMeshRenderer(Transform m_Transform)
         {
+            if (!ShouldExportTransform(m_Transform))
+                return;
+
             m_Transform.m_GameObject.TryGet(out var m_GameObject);
 
             if (m_GameObject.m_MeshRenderer != null)
@@ -293,9 +301,78 @@ namespace AssetStudio
             }
             foreach (var pptr in trans.m_Children)
             {
-                if (pptr.TryGet(out var child))
+                if (pptr.TryGet(out var child) && ShouldExportTransform(child))
                     ConvertTransforms(child, frame);
             }
+        }
+
+        private bool ShouldExportTransform(Transform transform)
+        {
+            return exportTransforms == null || exportTransforms.Contains(transform);
+        }
+
+        private static HashSet<Transform> CollectExportTransforms(Transform root)
+        {
+            var included = new HashSet<Transform>();
+            var targets = new HashSet<Transform>();
+            var transforms = new List<Transform>();
+            var files = new HashSet<SerializedFile>();
+
+            void Collect(Transform transform)
+            {
+                transforms.Add(transform);
+                files.Add(transform.assetsFile);
+                transform.m_GameObject.TryGet(out var gameObject);
+                if (gameObject.m_MeshRenderer != null
+                    && gameObject.m_MeshFilter?.m_Mesh.TryGet(out _) == true)
+                {
+                    targets.Add(transform);
+                }
+                if (gameObject.m_SkinnedMeshRenderer?.m_Mesh.TryGet(out _) == true)
+                {
+                    targets.Add(transform);
+                    foreach (var bone in gameObject.m_SkinnedMeshRenderer.m_Bones)
+                    {
+                        if (bone.TryGet(out var boneTransform))
+                            targets.Add(boneTransform);
+                    }
+                }
+                foreach (var childPointer in transform.m_Children)
+                {
+                    if (childPointer.TryGet(out var child))
+                        Collect(child);
+                }
+            }
+
+            Collect(root);
+            foreach (var file in files)
+            {
+                foreach (var asset in file.Objects.Where(asset => asset.type == ClassIDType.Light))
+                {
+                    var data = asset.ToType();
+                    var gameObjectPointer = data?["m_GameObject"] as System.Collections.IDictionary;
+                    if (gameObjectPointer != null
+                        && file.ObjectsDic.TryGetValue(Convert.ToInt64(gameObjectPointer["m_PathID"]), out var lightObject)
+                        && lightObject is GameObject lightGameObject)
+                    {
+                        if (lightGameObject.m_Transform != null && transforms.Contains(lightGameObject.m_Transform))
+                            targets.Add(lightGameObject.m_Transform);
+                    }
+                }
+            }
+
+            foreach (var target in targets)
+            {
+                var transform = target;
+                while (transform != null)
+                {
+                    included.Add(transform);
+                    if (transform == root)
+                        break;
+                    transform.m_Father.TryGet(out transform);
+                }
+            }
+            return included;
         }
 
         private void ConvertMeshRenderer(Renderer meshR)
@@ -1106,7 +1183,7 @@ namespace AssetStudio
             }
             foreach (var pptr in m_Transform.m_Children)
             {
-                if (pptr.TryGet(out var child))
+                if (pptr.TryGet(out var child) && ShouldExportTransform(child))
                     CreateBonePathHash(child);
             }
         }

@@ -1,4 +1,4 @@
-﻿using AssetStudio;
+using AssetStudio;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -372,6 +372,37 @@ namespace AssetStudioGUI
 
                 Progress.Report(++j, assetsFileCount);
             }
+            foreach (var node in treeNodeDictionary.Values)
+            {
+                node.IsModelRoot = node.HasMesh
+                    && (node.Parent is not GameObjectTreeNode parentNode || !parentNode.HasMesh);
+                if (node.HasMesh || node.gameObject.m_Components.Any(component =>
+                    component.TryGet(out var value) && value.type == ClassIDType.Light))
+                {
+                    MarkModelRelated(node);
+                }
+                if (node.gameObject.m_SkinnedMeshRenderer != null)
+                {
+                    foreach (var bone in node.gameObject.m_SkinnedMeshRenderer.m_Bones)
+                    {
+                        if (bone.TryGet(out var transform)
+                            && transform.m_GameObject.TryGet(out var boneGameObject)
+                            && treeNodeDictionary.TryGetValue(boneGameObject, out var boneNode))
+                        {
+                            MarkModelRelated(boneNode);
+                        }
+                    }
+                }
+            }
+            foreach (var node in treeNodeDictionary.Values)
+            {
+                if (node.IsModelRelated)
+                {
+                    node.BackColor = node.IsModelRoot
+                        ? System.Drawing.Color.FromArgb(255, 224, 130)
+                        : System.Drawing.Color.FromArgb(204, 232, 255);
+                }
+            }
             treeNodeDictionary.Clear();
 
             objectAssetItemDic.Clear();
@@ -558,37 +589,31 @@ namespace AssetStudioGUI
             });
         }
 
-        public static void ExportSplitObjects(string savePath, TreeNodeCollection nodes)
+        public static void ExportSplitObjects(string savePath, TreeNodeCollection nodes, bool checkedOnly = false, bool filterEmptyNodes = false)
         {
             ThreadPool.QueueUserWorkItem(state =>
             {
-                var rootObjects = new List<GameObjectTreeNode>();
-                foreach (TreeNode node in nodes)
-                {
-                    CollectRootGameObjects(node, rootObjects);
-                }
+                var rootObjects = checkedOnly
+                    ? CollectCheckedObjects(nodes)
+                    : CollectSceneRoots(nodes);
                 var count = rootObjects.Count;
                 int k = 0;
                 Progress.Reset();
                 foreach (var j in rootObjects)
                 {
-                    //收集所有子节点
-                    var gameObjects = new List<GameObject>();
-                    CollectNode(j, gameObjects);
-                    //跳过一些不需要导出的object
-                    if (gameObjects.All(x => x.m_SkinnedMeshRenderer == null && x.m_MeshFilter == null))
+                    if (filterEmptyNodes ? !ContainsMeshOrLight(j) : !ContainsMeshComponents(j))
                     {
                         Progress.Report(++k, count);
                         continue;
                     }
 
-                    var filename = FixFileName(j.Text);
-                    var targetPath = $"{savePath}{filename}{Path.DirectorySeparatorChar}";
+                    var filename = FixFileName(j.gameObject.m_Name);
+                    var targetPath = Path.Combine(savePath, filename) + Path.DirectorySeparatorChar;
                     for (int i = 1; ; i++)
                     {
                         if (Directory.Exists(targetPath))
                         {
-                            targetPath = $"{savePath}{filename} ({i}){Path.DirectorySeparatorChar}";
+                            targetPath = Path.Combine(savePath, $"{filename} ({i})") + Path.DirectorySeparatorChar;
                         }
                         else
                         {
@@ -599,7 +624,7 @@ namespace AssetStudioGUI
                     StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
                     try
                     {
-                        ExportGameObject(j.gameObject, targetPath);
+                        ExportGameObject(j.gameObject, targetPath, filterEmptyNodes: filterEmptyNodes);
                     }
                     catch (Exception ex)
                     {
@@ -617,26 +642,87 @@ namespace AssetStudioGUI
             });
         }
 
-        private static void CollectNode(GameObjectTreeNode node, List<GameObject> gameObjects)
+        private static List<GameObjectTreeNode> CollectSceneRoots(TreeNodeCollection nodes)
         {
-            gameObjects.Add(node.gameObject);
-            foreach (GameObjectTreeNode i in node.Nodes)
+            var roots = new List<GameObjectTreeNode>();
+            foreach (TreeNode node in nodes)
             {
-                CollectNode(i, gameObjects);
+                CollectSceneRoots(node, roots);
+            }
+            return roots;
+        }
+
+        private static void CollectSceneRoots(TreeNode node, List<GameObjectTreeNode> roots)
+        {
+            if (node is GameObjectTreeNode gameObjectNode)
+            {
+                roots.Add(gameObjectNode);
+                return;
+            }
+            foreach (TreeNode child in node.Nodes)
+            {
+                CollectSceneRoots(child, roots);
             }
         }
 
-        private static void CollectRootGameObjects(TreeNode node, List<GameObjectTreeNode> gameObjects)
+        private static List<GameObjectTreeNode> CollectCheckedObjects(TreeNodeCollection nodes)
         {
-            if (node is GameObjectTreeNode gameObjectNode)
+            var gameObjects = new List<GameObjectTreeNode>();
+            foreach (TreeNode node in nodes)
+            {
+                CollectCheckedObjects(node, gameObjects);
+            }
+            return gameObjects;
+        }
+
+        private static void CollectCheckedObjects(TreeNode node, List<GameObjectTreeNode> gameObjects)
+        {
+            if (node is GameObjectTreeNode gameObjectNode && gameObjectNode.Checked)
             {
                 gameObjects.Add(gameObjectNode);
                 return;
             }
             foreach (TreeNode child in node.Nodes)
             {
-                CollectRootGameObjects(child, gameObjects);
+                CollectCheckedObjects(child, gameObjects);
             }
+        }
+
+        private static bool ContainsMeshComponents(GameObjectTreeNode node)
+        {
+            if (node.gameObject.m_SkinnedMeshRenderer != null || node.gameObject.m_MeshFilter != null)
+                return true;
+            foreach (GameObjectTreeNode child in node.Nodes)
+            {
+                if (ContainsMeshComponents(child))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void MarkModelRelated(GameObjectTreeNode node)
+        {
+            for (TreeNode current = node; current is GameObjectTreeNode gameObjectNode; current = current.Parent)
+            {
+                gameObjectNode.IsModelRelated = true;
+            }
+        }
+
+        private static bool ContainsMeshOrLight(GameObjectTreeNode node)
+        {
+            if (node.HasMesh || node.gameObject.m_Components.Any(component =>
+                component.TryGet(out var value) && value.type == ClassIDType.Light))
+            {
+                return true;
+            }
+            foreach (GameObjectTreeNode child in node.Nodes)
+            {
+                if (ContainsMeshOrLight(child))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static void ExportAnimatorWithAnimationClip(AssetItem animator, List<AssetItem> animationList, string exportPath)

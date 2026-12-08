@@ -266,37 +266,6 @@ namespace AssetStudioGUI
             optionsToolStripMenuItem.DropDownItems.Add(themeMenu);
             optionsToolStripMenuItem.DropDownItems.Add(languageMenu);
             optionsToolStripMenuItem.Text = "Settings";
-            optionsToolStripMenuItem.DropDownItems.Remove(showExpOpt);
-            var sceneExportItems = modelToolStripMenuItem.DropDownItems.Cast<ToolStripItem>().ToArray();
-            modelToolStripMenuItem.DropDownItems.Clear();
-            modelToolStripMenuItem.Text = "Scene Hierarchy";
-            modelToolStripMenuItem.Enabled = false;
-            exportToolStripMenuItem.DropDownItems.Clear();
-            exportToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-            {
-                modelToolStripMenuItem
-            });
-            exportToolStripMenuItem.DropDownItems.AddRange(sceneExportItems);
-            exportToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-            {
-                new ToolStripSeparator(),
-                new ToolStripMenuItem("Asset List") { Enabled = false },
-                exportAllAssetsMenuItem,
-                exportSelectedAssetsMenuItem,
-                exportSelectedAnimationClipsMenuItem,
-                exportFilteredAssetsMenuItem,
-                toolStripSeparator3,
-                exportAnimatorWithSelectedAnimationClipToolStripMenuItem,
-                toolStripSeparator4,
-                toolStripMenuItem2,
-                toolStripMenuItem3,
-                toolStripSeparator2,
-                toolStripMenuItem10,
-                new ToolStripSeparator(),
-                new ToolStripMenuItem("Other") { Enabled = false },
-                exportClassStructuresMenuItem,
-                showExpOpt
-            });
             fileToolStripMenuItem.DropDownItems.Remove(extractFileToolStripMenuItem);
             fileToolStripMenuItem.DropDownItems.Remove(extractFolderToolStripMenuItem);
             fileToolStripMenuItem.DropDownItems.Remove(toolStripMenuItem1);
@@ -2959,6 +2928,16 @@ namespace AssetStudioGUI
             ExportAssets(ExportFilter.Selected, ExportType.AnimationClip);
         }
 
+        private void exportAllAnimationClipsMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.All, ExportType.AnimationClip);
+        }
+
+        private void exportFilteredAnimationClipsMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Filtered, ExportType.AnimationClip);
+        }
+
         private void exportFilteredAssetsMenuItem_Click(object sender, EventArgs e)
         {
             ExportAssets(ExportFilter.Filtered, ExportType.Convert);
@@ -3025,6 +3004,34 @@ namespace AssetStudioGUI
             else
             {
                 StatusStripUpdate("No Objects available for export");
+            }
+        }
+
+        private void exportAllModelsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportModelsOnly(false);
+        }
+
+        private void exportCheckedModelsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportModelsOnly(true);
+        }
+
+        private void ExportModelsOnly(bool checkedOnly)
+        {
+            if (sceneTreeView.Nodes.Count == 0)
+            {
+                StatusStripUpdate("No Objects available for export");
+                return;
+            }
+
+            var saveFolderDialog = new OpenFolderDialog();
+            saveFolderDialog.InitialFolder = saveDirectoryBackup;
+            if (saveFolderDialog.ShowDialog(this) == DialogResult.OK)
+            {
+                saveDirectoryBackup = saveFolderDialog.Folder;
+                var savePath = saveFolderDialog.Folder + Path.DirectorySeparatorChar;
+                ExportSplitObjects(savePath, sceneTreeView.Nodes, checkedOnly, filterEmptyNodes: true);
             }
         }
 
