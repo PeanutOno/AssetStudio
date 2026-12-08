@@ -131,7 +131,6 @@ namespace AssetStudioGUI
             Wireframe,
             Solid,
             Material,
-            Rendered
         }
         #endregion
 
@@ -418,7 +417,7 @@ namespace AssetStudioGUI
                 Dock = DockStyle.Bottom,
                 GripStyle = ToolStripGripStyle.Hidden,
             };
-            previewModeButtons = new[] { "Wireframe", "Solid", "Material Preview", "Rendered" }
+            previewModeButtons = new[] { "Wireframe", "Solid", "Material Preview" }
                 .Select((text, index) =>
                 {
                     var button = new ToolStripButton(Localization.Text(text))
@@ -502,7 +501,7 @@ namespace AssetStudioGUI
                 for (int i = 0; i < previewModeButtons.Length; i++)
                     previewModeButtons[i].Checked = i == (int)mode;
             }
-            if ((mode == PreviewMode.Material || mode == PreviewMode.Rendered) && glControlLoaded && glControl1.Visible)
+            if (mode == PreviewMode.Material && glControlLoaded && glControl1.Visible)
             {
                 glControl1.MakeCurrent();
                 _ = LoadPreviewTexturesAsync(meshPreviewGeneration);

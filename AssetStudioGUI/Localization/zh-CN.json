@@ -17,7 +17,6 @@
   "Solid": "实体",
   "Wireframe": "线框",
   "Material Preview": "材质预览",
-  "Rendered": "渲染",
   "Left: rotate | Right: move | Wheel: zoom | Ctrl+W: wireframe | Ctrl+S: shading mode | Ctrl+N: normals": "左键旋转 | 右键平移 | 滚轮缩放 | Ctrl+W 线框模式 | Ctrl+S 切换着色方式 | Ctrl+N 法线",
   "Clear": "清空",
   "Incremental loading": "增量加载",
