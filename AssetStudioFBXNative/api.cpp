@@ -267,10 +267,6 @@ AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, cons
 	}
 	auto pLightNode = FbxNode::Create(pContext->pScene, pName);
 	pLightNode->SetNodeAttribute(pLight);
-	if (type != 2)
-	{
-		pLightNode->LclRotation.Set(FbxDouble3(-90.0, 0.0, 0.0));
-	}
 	pParentNode->AddChild(pLightNode);
 }
 
