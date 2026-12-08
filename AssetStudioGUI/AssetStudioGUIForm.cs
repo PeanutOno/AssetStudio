@@ -35,6 +35,7 @@ namespace AssetStudioGUI
         private readonly List<TreeNode> sceneTreeModel = new List<TreeNode>();
         private DirectBitmap imageTexture;
         private string tempClipboard;
+        private ToolStripMenuItem cancelExportMenuItem;
 
         private FMOD.System system;
         private FMOD.Sound sound;
@@ -207,6 +208,14 @@ namespace AssetStudioGUI
                 Margin = new Padding(0, 3, 0, 3)
             };
             statusStrip1.Items.Insert(0, progressBarHost);
+            cancelExportMenuItem = new ToolStripMenuItem(Localization.Text("Cancel export"))
+            {
+                Enabled = false
+            };
+            cancelExportMenuItem.Click += (sender, args) => Studio.CancelExport();
+            exportToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            exportToolStripMenuItem.DropDownItems.Add(cancelExportMenuItem);
+            Studio.ExportStateChanged = SetExportRunning;
             progressBarHost.Height = 10;
             splitContainer1.SplitterMoved += (sender, args) => UpdateProgressBarHostWidth();
             splitContainer1.SizeChanged += (sender, args) => UpdateProgressBarHostWidth();
@@ -2034,6 +2043,18 @@ namespace AssetStudioGUI
             {
                 progressBar1.Value = value;
             }
+        }
+
+        private void SetExportRunning(bool running)
+        {
+            if (IsDisposed || !IsHandleCreated)
+                return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => SetExportRunning(running)));
+                return;
+            }
+            cancelExportMenuItem.Enabled = running;
         }
 
         private void UpdateProgressBarHostWidth()

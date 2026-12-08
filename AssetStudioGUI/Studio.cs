@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using static AssetStudioGUI.Exporter;
@@ -40,6 +41,55 @@ namespace AssetStudioGUI
         public static List<AssetItem> exportableAssets = new List<AssetItem>();
         public static List<AssetItem> visibleAssets = new List<AssetItem>();
         internal static Action<string> StatusStripUpdate = x => { };
+        internal static Action<bool> ExportStateChanged = x => { };
+        private static readonly object exportTaskLock = new object();
+        private static CancellationTokenSource exportCancellation;
+
+        private static void StartExport(Action<CancellationToken> export)
+        {
+            CancellationTokenSource cancellation;
+            lock (exportTaskLock)
+            {
+                if (exportCancellation != null)
+                {
+                    StatusStripUpdate("An export is already running.");
+                    return;
+                }
+                cancellation = new CancellationTokenSource();
+                exportCancellation = cancellation;
+            }
+            ExportStateChanged(true);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
+                    ResetExportPathReservations();
+                    export(cancellation.Token);
+                }
+                catch (Exception ex)
+                {
+                    StatusStripUpdate(Localization.Format("Export error: {0}", ex.Message));
+                }
+                finally
+                {
+                    lock (exportTaskLock)
+                    {
+                        exportCancellation = null;
+                    }
+                    cancellation.Dispose();
+                    ExportStateChanged(false);
+                }
+            });
+        }
+
+        public static void CancelExport()
+        {
+            lock (exportTaskLock)
+            {
+                exportCancellation?.Cancel();
+            }
+        }
 
         public static int ExtractFolder(string path, string savePath)
         {
@@ -448,96 +498,99 @@ namespace AssetStudioGUI
 
         public static void ExportAssets(string savePath, List<AssetItem> toExportAssets, ExportType exportType)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
-                Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
-
                 int toExportCount = toExportAssets.Count;
                 int exportedCount = 0;
-                int i = 0;
+                int completedCount = 0;
                 Progress.Reset();
-                foreach (var asset in toExportAssets)
+                var progressLock = new object();
+                Parallel.ForEach(toExportAssets, new ParallelOptions
                 {
-                    string exportPath;
+                    MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount)
+                }, asset =>
+                {
+                    if (token.IsCancellationRequested)
+                        return;
+                    string assetExportPath;
                     switch (Properties.Settings.Default.assetGroupOption)
                     {
                         case 0: //type name
-                            exportPath = Path.Combine(savePath, asset.TypeString);
+                            assetExportPath = Path.Combine(savePath, asset.TypeString);
                             break;
                         case 1: //container path
                             if (!string.IsNullOrEmpty(asset.Container))
                             {
-                                exportPath = Path.Combine(savePath, Path.GetDirectoryName(asset.Container));
+                                assetExportPath = Path.Combine(savePath, Path.GetDirectoryName(asset.Container));
                             }
                             else
                             {
-                                exportPath = savePath;
+                                assetExportPath = savePath;
                             }
                             break;
                         case 2: //source file
                             if (string.IsNullOrEmpty(asset.SourceFile.originalPath))
                             {
-                                exportPath = Path.Combine(savePath, asset.SourceFile.fileName + "_export");
+                                assetExportPath = Path.Combine(savePath, asset.SourceFile.fileName + "_export");
                             }
                             else
                             {
-                                exportPath = Path.Combine(savePath, Path.GetFileName(asset.SourceFile.originalPath) + "_export", asset.SourceFile.fileName);
+                                assetExportPath = Path.Combine(savePath, Path.GetFileName(asset.SourceFile.originalPath) + "_export", asset.SourceFile.fileName);
                             }
                             break;
                         default:
-                            exportPath = savePath;
+                            assetExportPath = savePath;
                             break;
                     }
-                    exportPath += Path.DirectorySeparatorChar;
-                    StatusStripUpdate(Localization.Format("[{0}/{1}] Exporting {2}: {3}", exportedCount, toExportCount, asset.TypeString, asset.Text));
+                    assetExportPath += Path.DirectorySeparatorChar;
                     try
                     {
+                        bool exported;
                         switch (exportType)
                         {
                             case ExportType.Raw:
-                                if (ExportRawFile(asset, exportPath))
-                                {
-                                    exportedCount++;
-                                }
+                                exported = ExportRawFile(asset, assetExportPath);
                                 break;
                             case ExportType.Dump:
-                                if (ExportDumpFile(asset, exportPath))
-                                {
-                                    exportedCount++;
-                                }
+                                exported = ExportDumpFile(asset, assetExportPath);
                                 break;
                             case ExportType.AnimationClip:
-                                if (ExportAnimationClip(asset, exportPath))
-                                {
-                                    exportedCount++;
-                                }
+                                exported = ExportAnimationClip(asset, assetExportPath);
                                 break;
                             case ExportType.Convert:
-                                if (ExportConvertFile(asset, exportPath))
-                                {
-                                    exportedCount++;
-                                }
+                                exported = ExportConvertFile(asset, assetExportPath);
+                                break;
+                            default:
+                                exported = false;
                                 break;
                         }
+                        if (exported)
+                            Interlocked.Increment(ref exportedCount);
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show(Localization.Format("Export {0}:{1} error\r\n{2}\r\n{3}", asset.Type, asset.Text, ex.Message, ex.StackTrace));
+                        StatusStripUpdate(Localization.Format("Export {0}:{1} error: {2}", asset.Type, asset.Text, ex.Message));
                     }
 
-                    Progress.Report(++i, toExportCount);
-                }
+                    var completed = Interlocked.Increment(ref completedCount);
+                    lock (progressLock)
+                    {
+                        Progress.Report(completed, toExportCount);
+                    }
+                });
 
                 var statusText = exportedCount == 0 ? Localization.Text("Nothing exported.") : Localization.Format("Finished exporting {0} assets.", exportedCount);
 
-                if (toExportCount > exportedCount)
+                if (completedCount > exportedCount)
                 {
-                    statusText += " " + Localization.Format("{0} assets skipped (not extractable or files already exist)", toExportCount - exportedCount);
+                    statusText += " " + Localization.Format("{0} assets skipped (not extractable or files already exist)", completedCount - exportedCount);
                 }
 
+                if (token.IsCancellationRequested)
+                    statusText = Localization.Format("Export cancelled after {0} assets.", completedCount);
                 StatusStripUpdate(statusText);
 
-                if (Properties.Settings.Default.openAfterExport && exportedCount > 0)
+                if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport && exportedCount > 0)
                 {
                     OpenFolderInExplorer(savePath);
                 }
@@ -546,10 +599,8 @@ namespace AssetStudioGUI
 
         public static void ExportAssetsList(string savePath, List<AssetItem> toExportAssets, ExportListType exportListType)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
-                Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
-
                 Progress.Reset();
 
                 switch (exportListType)
@@ -573,16 +624,19 @@ namespace AssetStudioGUI
                             )
                         );
 
-                        doc.Save(filename);
+                        if (!token.IsCancellationRequested)
+                            doc.Save(filename);
 
                         break;
                 }
 
-                var statusText = $"Finished exporting asset list with {toExportAssets.Count()} items.";
+                var statusText = token.IsCancellationRequested
+                    ? "Export cancelled."
+                    : $"Finished exporting asset list with {toExportAssets.Count()} items.";
 
                 StatusStripUpdate(statusText);
 
-                if (Properties.Settings.Default.openAfterExport && toExportAssets.Count() > 0)
+                if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport && toExportAssets.Count() > 0)
                 {
                     OpenFolderInExplorer(savePath);
                 }
@@ -591,7 +645,7 @@ namespace AssetStudioGUI
 
         public static void ExportSplitObjects(string savePath, TreeNodeCollection nodes, bool checkedOnly = false, bool filterEmptyNodes = false)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
                 var rootObjects = checkedOnly
                     ? CollectCheckedObjects(nodes)
@@ -601,6 +655,8 @@ namespace AssetStudioGUI
                 Progress.Reset();
                 foreach (var j in rootObjects)
                 {
+                    if (token.IsCancellationRequested)
+                        break;
                     if (filterEmptyNodes ? !ContainsMeshOrLight(j) : !ContainsMeshComponents(j))
                     {
                         Progress.Report(++k, count);
@@ -634,11 +690,11 @@ namespace AssetStudioGUI
                     Progress.Report(++k, count);
                     StatusStripUpdate(Localization.Format("Finished exporting {0}.fbx", filename));
                 }
-                if (Properties.Settings.Default.openAfterExport)
+                if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport)
                 {
                     OpenFolderInExplorer(savePath);
                 }
-                StatusStripUpdate("Finished");
+                StatusStripUpdate(token.IsCancellationRequested ? "Export cancelled." : "Finished");
             });
         }
 
@@ -727,19 +783,21 @@ namespace AssetStudioGUI
 
         public static void ExportAnimatorWithAnimationClip(AssetItem animator, List<AssetItem> animationList, string exportPath)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
                 Progress.Reset();
                 StatusStripUpdate(Localization.Format("Exporting {0}", animator.Text));
                 try
                 {
+                    if (token.IsCancellationRequested)
+                        return;
                     ExportAnimator(animator, exportPath, animationList);
-                    if (Properties.Settings.Default.openAfterExport)
+                    if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport)
                     {
                         OpenFolderInExplorer(exportPath);
                     }
                     Progress.Report(1, 1);
-                    StatusStripUpdate(Localization.Format("Finished exporting {0}", animator.Text));
+                    StatusStripUpdate(token.IsCancellationRequested ? "Export cancelled." : Localization.Format("Finished exporting {0}", animator.Text));
                 }
                 catch (Exception ex)
                 {
@@ -751,7 +809,7 @@ namespace AssetStudioGUI
 
         public static void ExportObjectsWithAnimationClip(string exportPath, TreeNodeCollection nodes, List<AssetItem> animationList = null)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
                 var gameObjects = new List<GameObject>();
                 GetSelectedParentNode(nodes, gameObjects);
@@ -762,6 +820,8 @@ namespace AssetStudioGUI
                     Progress.Reset();
                     foreach (var gameObject in gameObjects)
                     {
+                        if (token.IsCancellationRequested)
+                            break;
                         StatusStripUpdate(Localization.Format("Exporting {0}", gameObject.m_Name));
                         try
                         {
@@ -776,7 +836,7 @@ namespace AssetStudioGUI
 
                         Progress.Report(++i, count);
                     }
-                    if (Properties.Settings.Default.openAfterExport)
+                    if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport)
                     {
                         OpenFolderInExplorer(exportPath);
                     }
@@ -790,23 +850,25 @@ namespace AssetStudioGUI
 
         public static void ExportObjectsMergeWithAnimationClip(string exportPath, List<GameObject> gameObjects, List<AssetItem> animationList = null)
         {
-            ThreadPool.QueueUserWorkItem(state =>
+            StartExport(token =>
             {
                 var name = Path.GetFileName(exportPath);
                 Progress.Reset();
                 StatusStripUpdate(Localization.Format("Exporting {0}", name));
                 try
                 {
+                    if (token.IsCancellationRequested)
+                        return;
                     ExportGameObjectMerge(gameObjects, exportPath, animationList);
                     Progress.Report(1, 1);
-                    StatusStripUpdate(Localization.Format("Finished exporting {0}", name));
+                    StatusStripUpdate(token.IsCancellationRequested ? "Export cancelled." : Localization.Format("Finished exporting {0}", name));
                 }
                 catch (Exception ex)
                 {
                     MessageBox.Show(Localization.Format("Export Model:{0} error\r\n{1}\r\n{2}", name, ex.Message, ex.StackTrace));
                     StatusStripUpdate("Error in export");
                 }
-                if (Properties.Settings.Default.openAfterExport)
+                if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport)
                 {
                     OpenFolderInExplorer(Path.GetDirectoryName(exportPath));
                 }

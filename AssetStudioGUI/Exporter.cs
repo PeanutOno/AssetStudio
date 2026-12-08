@@ -1,5 +1,6 @@
 using AssetStudio;
 using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,17 @@ namespace AssetStudioGUI
 {
     internal static class Exporter
     {
+        private static readonly object exportPathLock = new object();
+        private static readonly HashSet<string> reservedExportPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void ResetExportPathReservations()
+        {
+            lock (exportPathLock)
+            {
+                reservedExportPaths.Clear();
+            }
+        }
+
         public static bool ExportTexture2D(AssetItem item, string exportPath)
         {
             var m_Texture2D = (Texture2D)item.Asset;
@@ -263,19 +275,22 @@ namespace AssetStudioGUI
         private static bool TryExportFile(string dir, AssetItem item, string extension, out string fullPath)
         {
             var fileName = FixFileName(item.Text);
-            fullPath = Path.Combine(dir, fileName + extension);
-            if (!File.Exists(fullPath))
+            lock (exportPathLock)
             {
-                Directory.CreateDirectory(dir);
-                return true;
+                fullPath = Path.Combine(dir, fileName + extension);
+                if (!File.Exists(fullPath) && reservedExportPaths.Add(fullPath))
+                {
+                    Directory.CreateDirectory(dir);
+                    return true;
+                }
+                fullPath = Path.Combine(dir, fileName + item.UniqueID + extension);
+                if (!File.Exists(fullPath) && reservedExportPaths.Add(fullPath))
+                {
+                    Directory.CreateDirectory(dir);
+                    return true;
+                }
+                return false;
             }
-            fullPath = Path.Combine(dir, fileName + item.UniqueID + extension);
-            if (!File.Exists(fullPath))
-            {
-                Directory.CreateDirectory(dir);
-                return true;
-            }
-            return false;
         }
 
         public static bool ExportAnimator(AssetItem item, string exportPath, List<AssetItem> animationList = null)
