@@ -164,6 +164,9 @@ namespace AssetStudioGUI
         private bool updatingTypeFilter;
         private ToolStripMenuItem allTypesFilterItem;
         private CancellationTokenSource loadCancellation;
+        private readonly Queue<(Action<CancellationToken> Load, string UnityVersion)> pendingAssetLoads = new Queue<(Action<CancellationToken>, string)>();
+        private bool isLoadingAssets;
+        private Task loadTask;
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
@@ -704,16 +707,9 @@ namespace AssetStudioGUI
 
         private async void AssetStudioGUIForm_DragDrop(object sender, DragEventArgs e)
         {
-            if (loadCancellation != null)
-            {
-                return;
-            }
-
             var paths = (string[])e.Data.GetData(DataFormats.FileDrop);
             if (paths.Length > 0)
             {
-                ResetForm(!incrementalLoadingMenuItem.Checked);
-                assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
                 if (paths.Length == 1 && Directory.Exists(paths[0]))
                 {
                     await LoadAssetsAsync(token => assetsManager.LoadFolder(paths[0], token));
@@ -730,9 +726,7 @@ namespace AssetStudioGUI
             openFileDialog1.InitialDirectory = openDirectoryBackup;
             if (openFileDialog1.ShowDialog(this) == DialogResult.OK)
             {
-                ResetForm(!incrementalLoadingMenuItem.Checked);
                 openDirectoryBackup = Path.GetDirectoryName(openFileDialog1.FileNames[0]);
-                assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
                 var files = openFileDialog1.FileNames;
                 await LoadAssetsAsync(token => assetsManager.LoadFiles(token, files));
             }
@@ -744,9 +738,7 @@ namespace AssetStudioGUI
             openFolderDialog.InitialFolder = openDirectoryBackup;
             if (openFolderDialog.ShowDialog(this) == DialogResult.OK)
             {
-                ResetForm(!incrementalLoadingMenuItem.Checked);
                 openDirectoryBackup = openFolderDialog.Folder;
-                assetsManager.SpecifyUnityVersion = specifyUnityVersion.Text;
                 var folder = openFolderDialog.Folder;
                 await LoadAssetsAsync(token => assetsManager.LoadFolder(folder, token));
             }
@@ -754,29 +746,63 @@ namespace AssetStudioGUI
 
         private async Task LoadAssetsAsync(Action<CancellationToken> load)
         {
+            if (isLoadingAssets && loadCancellation.IsCancellationRequested)
+            {
+                await loadTask;
+            }
+
+            pendingAssetLoads.Enqueue((load, specifyUnityVersion.Text));
+            if (isLoadingAssets)
+            {
+                await loadTask;
+                return;
+            }
+
+            ResetForm(!incrementalLoadingMenuItem.Checked);
+            isLoadingAssets = true;
+            loadTask = ProcessPendingAssetLoadsAsync();
+            await loadTask;
+        }
+
+        private async Task ProcessPendingAssetLoadsAsync()
+        {
             loadCancellation = new CancellationTokenSource();
-            loadFileToolStripMenuItem.Enabled = false;
-            loadFolderToolStripMenuItem.Enabled = false;
             clearCacheToolStripMenuItem.Enabled = false;
             cancelLoadToolStripMenuItem.Enabled = true;
             try
             {
                 var cancellationToken = loadCancellation.Token;
-                await Task.Run(() => load(cancellationToken));
-                cancelLoadToolStripMenuItem.Enabled = false;
-                await BuildAssetStructures();
+                while (true)
+                {
+                    while (pendingAssetLoads.Count > 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var pendingLoad = pendingAssetLoads.Dequeue();
+                        assetsManager.SpecifyUnityVersion = pendingLoad.UnityVersion;
+                        await Task.Run(() => pendingLoad.Load(cancellationToken));
+                    }
+
+                    cancelLoadToolStripMenuItem.Enabled = false;
+                    await BuildAssetStructures();
+                    if (pendingAssetLoads.Count == 0)
+                    {
+                        break;
+                    }
+                    cancelLoadToolStripMenuItem.Enabled = true;
+                }
             }
             catch (OperationCanceledException)
             {
+                pendingAssetLoads.Clear();
                 await BuildAssetStructures();
                 StatusStripUpdate("Loading cancelled.");
             }
             finally
             {
+                pendingAssetLoads.Clear();
                 loadCancellation.Dispose();
                 loadCancellation = null;
-                loadFileToolStripMenuItem.Enabled = true;
-                loadFolderToolStripMenuItem.Enabled = true;
+                isLoadingAssets = false;
                 clearCacheToolStripMenuItem.Enabled = true;
                 cancelLoadToolStripMenuItem.Enabled = false;
             }
@@ -790,6 +816,7 @@ namespace AssetStudioGUI
 
         private void cancelLoadToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            pendingAssetLoads.Clear();
             loadCancellation?.Cancel();
         }
 
