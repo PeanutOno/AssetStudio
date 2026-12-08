@@ -158,6 +158,166 @@ void main()
 	outputColor = color;
 }</value>
   </data>
+  <data name="vsTexture" xml:space="preserve">
+    <value>#version 140
+
+in vec3 vertexPosition;
+in vec3 normalDirection;
+in vec2 vertexUV;
+in vec2 vertexLightmapUV;
+in vec4 tangentDirection;
+in vec4 vertexColor;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projMatrix;
+
+out vec3 normal;
+out vec2 uv;
+out vec2 lightmapUV;
+out vec4 color;
+out vec4 tangent;
+
+void main()
+{
+	gl_Position = projMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
+    normal = normalize(mat3(transpose(inverse(viewMatrix * modelMatrix))) * normalDirection);
+    uv = vertexUV;
+    lightmapUV = vertexLightmapUV;
+    color = vertexColor;
+    tangent = vec4(normalize(mat3(viewMatrix * modelMatrix) * tangentDirection.xyz), tangentDirection.w);
+}</value>
+  </data>
+  <data name="fsTexture" xml:space="preserve">
+    <value>#version 140
+
+in vec3 normal;
+in vec2 uv;
+in vec2 lightmapUV;
+in vec4 color;
+in vec4 tangent;
+uniform sampler2D baseColorTexture;
+uniform vec4 baseColorFactor;
+uniform vec2 baseColorScale;
+uniform vec2 baseColorOffset;
+uniform int hasBaseColorTexture;
+uniform int previewMode;
+uniform vec4 specularColor;
+uniform vec4 emissionColor;
+uniform float shininess;
+uniform sampler2D metallicTexture;
+uniform sampler2D specularTexture;
+uniform sampler2D normalTexture;
+uniform sampler2D emissionTexture;
+uniform sampler2D ambientOcclusionTexture;
+uniform int hasMetallicTexture;
+uniform int hasSpecularTexture;
+uniform int hasNormalTexture;
+uniform int hasEmissionTexture;
+uniform int hasAmbientOcclusionTexture;
+uniform float metallic;
+uniform float smoothness;
+uniform float normalStrength;
+uniform vec2 metallicScale;
+uniform vec2 metallicOffset;
+uniform vec2 specularScale;
+uniform vec2 specularOffset;
+uniform vec2 normalScale;
+uniform vec2 normalOffset;
+uniform vec2 emissionScale;
+uniform vec2 emissionOffset;
+uniform vec2 ambientOcclusionScale;
+uniform vec2 ambientOcclusionOffset;
+uniform sampler2D lightmapTexture;
+uniform int hasLightmap;
+uniform vec2 lightmapScale;
+uniform vec2 lightmapOffset;
+uniform float occlusionStrength;
+uniform int hasAlphaTest;
+uniform float alphaCutoff;
+
+out vec4 outputColor;
+vec3 SrgbToLinear(vec3 value)
+{
+	return mix(value / 12.92, pow((value + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), value));
+}
+
+vec3 LinearToSrgb(vec3 value)
+{
+	value = max(value, vec3(0.0));
+	return mix(value * 12.92, 1.055 * pow(value, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), value));
+}
+
+void main()
+{
+	vec4 baseColor = hasBaseColorTexture == 1 ? texture(baseColorTexture, uv * baseColorScale + baseColorOffset) : vec4(1.0);
+	baseColor.rgb = SrgbToLinear(baseColor.rgb);
+	baseColor *= baseColorFactor * color;
+	if (hasAlphaTest == 1 &amp;&amp; baseColor.a &lt; alphaCutoff)
+		discard;
+	vec3 unitNormal = normalize(normal);
+	if (hasNormalTexture == 1)
+	{
+		vec3 tangentDirection = normalize(tangent.xyz - unitNormal * dot(unitNormal, tangent.xyz));
+		vec3 bitangentDirection = normalize(cross(unitNormal, tangentDirection)) * tangent.w;
+		mat3 tangentToView = mat3(tangentDirection, bitangentDirection, unitNormal);
+		vec3 tangentNormal = texture(normalTexture, uv * normalScale + normalOffset).rgb * 2.0 - 1.0;
+		tangentNormal.xy *= normalStrength;
+		unitNormal = normalize(tangentToView * tangentNormal);
+	}
+	float nDotProduct = clamp(dot(unitNormal, vec3(0.707, 0, 0.707)), 0, 1);
+	vec2 contributionWeightsSqrt = vec2(0.5, 0.5) + vec2(0.5, -0.5) * unitNormal.y;
+	vec2 contributionWeights = contributionWeightsSqrt * contributionWeightsSqrt;
+	vec3 lighting = nDotProduct * vec3(1, 0.957, 0.839) / 3.14159;
+	lighting += vec3(0.779, 0.716, 0.453) * contributionWeights.y;
+	lighting += vec3(0.368, 0.477, 0.735) * contributionWeights.x;
+	vec3 diffuseColor = baseColor.rgb;
+	vec4 metallicSample = hasMetallicTexture == 1 ? texture(metallicTexture, uv * metallicScale + metallicOffset) : vec4(metallic, 0.0, 0.0, smoothness);
+	vec4 specularSample = hasSpecularTexture == 1 ? texture(specularTexture, uv * specularScale + specularOffset) : vec4(specularColor.rgb, smoothness);
+	float metalness = metallicSample.r;
+	float gloss = hasMetallicTexture == 1 ? metallicSample.a * smoothness
+		: hasSpecularTexture == 1 ? specularSample.a * smoothness : smoothness;
+	vec3 specularTint = specularSample.rgb;
+	float ambientOcclusion = hasAmbientOcclusionTexture == 1 ? mix(1.0, texture(ambientOcclusionTexture, uv * ambientOcclusionScale + ambientOcclusionOffset).r, clamp(occlusionStrength, 0.0, 1.0)) : 1.0;
+	vec3 emission = SrgbToLinear(emissionColor.rgb);
+	if (hasEmissionTexture == 1)
+		emission *= SrgbToLinear(texture(emissionTexture, uv * emissionScale + emissionOffset).rgb);
+	vec3 lightDirection = normalize(vec3(0.707, 0.0, 0.707));
+	vec3 viewDirection = vec3(0.0, 0.0, 1.0);
+	vec3 halfDirection = normalize(lightDirection + viewDirection);
+	float specularPower = mix(8.0, shininess, clamp(gloss, 0.0, 1.0));
+	float specular = pow(max(dot(unitNormal, halfDirection), 0.0), specularPower);
+	vec3 f0 = mix(specularTint, diffuseColor, clamp(metalness, 0.0, 1.0));
+	vec3 diffuseLighting = hasLightmap == 1
+		? texture(lightmapTexture, lightmapUV * lightmapScale + lightmapOffset).rgb
+		: max(lighting, vec3(0.0));
+	vec3 diffuse = diffuseColor * diffuseLighting * (1.0 - clamp(metalness, 0.0, 1.0));
+	vec3 result = (diffuse + f0 * specular) * mix(1.0, ambientOcclusion, 0.75) + emission;
+	if (previewMode == 1)
+		result = (diffuseColor * diffuseLighting + f0 * specular * 0.45) * mix(1.0, ambientOcclusion, 0.75) + emission;
+	outputColor = vec4(LinearToSrgb(result), baseColor.a);
+}</value>
+  </data>
+  <data name="fsSolid" xml:space="preserve">
+    <value>#version 140
+
+in vec3 normal;
+uniform vec4 solidColor;
+out vec4 outputColor;
+
+void main()
+{
+    vec3 n = normalize(normal);
+    vec3 keyLight = normalize(vec3(0.35, 0.8, 0.5));
+    vec3 fillLight = normalize(vec3(-0.6, 0.25, -0.5));
+    vec3 viewDirection = vec3(0.0, 0.0, 1.0);
+    vec3 halfDirection = normalize(keyLight + viewDirection);
+    float diffuse = max(dot(n, keyLight), 0.0) * 0.58;
+    diffuse += max(dot(n, fillLight), 0.0) * 0.16;
+    float specular = pow(max(dot(n, halfDirection), 0.0), 32.0) * 0.06;
+    float brightness = 0.28 + diffuse + specular;
+    outputColor = vec4(solidColor.rgb * brightness, solidColor.a);
+}</value>
+  </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="preview" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\preview.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
@@ -168,18 +328,24 @@ void main()
 in vec3 vertexPosition;
 in vec3 normalDirection;
 in vec4 vertexColor;
+in vec2 vertexUV;
+in vec2 vertexLightmapUV;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projMatrix;
 
 out vec3 normal;
 out vec4 color;
+out vec2 uv;
+out vec2 lightmapUV;
 
 void main()
 {
 	gl_Position = projMatrix * viewMatrix * modelMatrix * vec4(vertexPosition, 1.0);
-	normal = normalDirection;
+    normal = mat3(viewMatrix * modelMatrix) * normalDirection;
 	color = vertexColor; 
+	uv = vertexUV;
+	lightmapUV = vertexLightmapUV;
 }</value>
   </data>
   <data name="_as" type="System.Resources.ResXFileRef, System.Windows.Forms">

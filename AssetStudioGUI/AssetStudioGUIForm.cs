@@ -21,6 +21,7 @@ using static AssetStudioGUI.Studio;
 using DrawingColor = System.Drawing.Color;
 using Font = AssetStudio.Font;
 using Vector3 = OpenTK.Mathematics.Vector3;
+using Vector2 = OpenTK.Mathematics.Vector2;
 using Vector4 = OpenTK.Mathematics.Vector4;
 using Matrix4 = OpenTK.Mathematics.Matrix4;
 
@@ -50,25 +51,86 @@ namespace AssetStudioGUI
         private bool glControlLoaded;
         private int mdx, mdy;
         private bool lmdown, rmdown;
-        private int pgmID, pgmColorID, pgmBlackID;
+        private int pgmID, pgmColorID, pgmBlackID, pgmSolidID;
+        private int pgmTextureID;
         private int attributeVertexPosition;
         private int attributeNormalDirection;
         private int attributeVertexColor;
+        private int attributeTextureVertexColor;
+        private int attributeVertexUV;
+        private int textureAttributeVertexPosition;
+        private int textureAttributeNormalDirection;
+        private int attributeVertexTangent;
+        private int attributeVertexLightmapUV;
         private int uniformModelMatrix;
         private int uniformViewMatrix;
         private int uniformProjMatrix;
+        private int uniformBaseColorTexture;
+        private int uniformBaseColorFactor;
+        private int uniformBaseColorScale;
+        private int uniformBaseColorOffset;
+        private int uniformHasBaseColorTexture;
+        private int uniformPreviewMode;
+        private int uniformSpecularColor;
+        private int uniformEmissionColor;
+        private int uniformShininess;
+        private int uniformMetallicTexture;
+        private int uniformSpecularTexture;
+        private int uniformNormalTexture;
+        private int uniformEmissionTexture;
+        private int uniformAmbientOcclusionTexture;
+        private int uniformHasAlphaTest;
+        private int uniformAlphaCutoff;
+        private int uniformLightmapTexture;
+        private int uniformHasLightmap;
+        private int uniformLightmapScale;
+        private int uniformLightmapOffset;
+        private int uniformHasMetallicTexture;
+        private int uniformHasSpecularTexture;
+        private int uniformHasNormalTexture;
+        private int uniformHasEmissionTexture;
+        private int uniformHasAmbientOcclusionTexture;
+        private int uniformMetallic;
+        private int uniformSmoothness;
+        private int uniformMetallicScale, uniformSpecularScale, uniformNormalScale, uniformEmissionScale, uniformAmbientOcclusionScale;
+        private int uniformMetallicOffset, uniformSpecularOffset, uniformNormalOffset, uniformEmissionOffset, uniformAmbientOcclusionOffset;
+        private int uniformNormalStrength;
+        private int uniformOcclusionStrength;
+        private int uniformSolidColor;
         private int vao;
         private Vector3[] vertexData;
+        private Vector3 modelCenter;
+        private float modelBaseScale;
         private Vector3[] normalData;
         private Vector3[] normal2Data;
         private Vector4[] colorData;
+        private Vector2[] uvData;
+        private Vector2[] lightmapUVData;
+        private Vector4[] tangentData;
         private Matrix4 modelMatrixData;
         private Matrix4 viewMatrixData;
         private Matrix4 projMatrixData;
         private int[] indiceData;
-        private int wireFrameMode;
-        private int shadeMode;
+        private readonly List<PreviewSubmesh> previewSubmeshes = new List<PreviewSubmesh>();
+        private readonly List<int> previewTextures = new List<int>();
+        private readonly Dictionary<Texture2D, int> previewTextureCache = new Dictionary<Texture2D, int>();
+        private ToolStrip previewToolStrip;
+        private ToolStripLabel previewHint;
+        private ToolStripButton[] previewModeButtons;
+        private CheckBox previewTextureReferencesButton;
+        private Panel previewContainer;
+        private SplitContainer previewMeshSplit;
+        private ListView previewTextureReferences;
+        private PreviewMode previewMode = PreviewMode.Solid;
         private int normalMode;
+
+        private enum PreviewMode
+        {
+            Wireframe,
+            Solid,
+            Material,
+            Rendered
+        }
         #endregion
 
         //asset list sorting
@@ -148,6 +210,7 @@ namespace AssetStudioGUI
             debugLogControl = new DebugLogControl();
             splitContainerPreviewLog.Panel2.Controls.Add(debugLogControl);
             Localization.Apply(this);
+            InitializePreviewToolStrip();
             Localization.Apply(contextMenuStrip1.Items);
             viewMenu = new ToolStripMenuItem("View");
             toolsMenu = new ToolStripMenuItem("Tools");
@@ -325,6 +388,13 @@ namespace AssetStudioGUI
                 previewPanel.BackColor = DrawingColor.FromArgb(30, 30, 30);
                 FMODpanel.BackColor = previewPanel.BackColor;
             }
+            if (previewToolStrip != null)
+            {
+                previewToolStrip.Renderer = renderer;
+                previewToolStrip.BackColor = palette.Surface;
+                previewToolStrip.ForeColor = palette.Text;
+                previewHint.ForeColor = palette.Muted;
+            }
             fontPreviewBox.BackColor = palette.Surface;
             fontPreviewBox.ForeColor = palette.Text;
 
@@ -333,6 +403,114 @@ namespace AssetStudioGUI
             statusStrip1.ForeColor = palette.Muted;
             toolStripStatusLabel1.ForeColor = palette.Muted;
             debugLogControl.ApplyTheme(palette.Surface, tabControl2.BackColor, palette.Border, palette.Text);
+        }
+
+        private void InitializePreviewToolStrip()
+        {
+            previewContainer = new Panel { Dock = DockStyle.Fill, Visible = false };
+            previewToolStrip = new ToolStrip
+            {
+                Dock = DockStyle.Bottom,
+                GripStyle = ToolStripGripStyle.Hidden,
+            };
+            previewModeButtons = new[] { "Wireframe", "Solid", "Material Preview", "Rendered" }
+                .Select((text, index) =>
+                {
+                    var button = new ToolStripButton(Localization.Text(text))
+                    {
+                        CheckOnClick = false,
+                        Checked = index == (int)previewMode,
+                        DisplayStyle = ToolStripItemDisplayStyle.Text
+                    };
+                    button.Click += (sender, args) => SetPreviewMode((PreviewMode)index);
+                    return button;
+                })
+                .ToArray();
+            previewToolStrip.Items.AddRange(previewModeButtons);
+            previewTextureReferencesButton = new CheckBox
+            {
+                Appearance = Appearance.Button,
+                AutoSize = true,
+                Checked = false,
+                Text = Localization.Text("Texture References"),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Visible = false
+            };
+            previewTextureReferencesButton.CheckedChanged += (sender, args) =>
+                previewMeshSplit.Panel2Collapsed = !previewTextureReferencesButton.Checked;
+            var previewTabHeader = (Control)tabControl2.Parent;
+            previewTabHeader.Controls.Add(previewTextureReferencesButton);
+            previewTextureReferencesButton.BringToFront();
+            previewTabHeader.Resize += (sender, args) => PositionTextureReferencesButton();
+            PositionTextureReferencesButton();
+            previewHint = new ToolStripLabel();
+            previewToolStrip.Items.Add(previewHint);
+            previewPanel.Controls.Remove(glControl1);
+            previewMeshSplit = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Vertical,
+                Panel2Collapsed = true,
+                Visible = false
+            };
+            glControl1.Dock = DockStyle.Fill;
+            previewMeshSplit.Panel1.Controls.Add(glControl1);
+            previewTextureReferences = new ListView
+            {
+                Dock = DockStyle.Fill,
+                View = View.Details,
+                FullRowSelect = true,
+                HideSelection = false,
+                MultiSelect = false,
+                GridLines = true,
+                ShowItemToolTips = true
+            };
+            previewTextureReferences.Columns.Add(Localization.Text("Mesh Part"), 75);
+            previewTextureReferences.Columns.Add(Localization.Text("Material Slot"), 105);
+            previewTextureReferences.Columns.Add(Localization.Text("Shader Property"), 115);
+            previewTextureReferences.Columns.Add(Localization.Text("Texture"), 140);
+            previewTextureReferences.Columns.Add(Localization.Text("Material Channel"), 110);
+            previewTextureReferences.Columns.Add(Localization.Text("Resolution"), 75);
+            previewTextureReferences.Columns.Add(Localization.Text("Status"), 75);
+            previewTextureReferences.DoubleClick += PreviewTextureReference_DoubleClick;
+            previewMeshSplit.Panel2.Controls.Add(previewTextureReferences);
+            previewContainer.Controls.Add(previewMeshSplit);
+            previewContainer.Controls.Add(previewToolStrip);
+            previewPanel.Controls.Add(previewContainer);
+        }
+
+        private void PositionTextureReferencesButton()
+        {
+            if (previewTextureReferencesButton == null || tabControl2?.Parent == null)
+                return;
+
+            previewTextureReferencesButton.Location = new Point(
+                tabControl2.Parent.ClientSize.Width - previewTextureReferencesButton.Width - 6,
+                tabControl2.Top + 2);
+        }
+
+        private void SetPreviewMode(PreviewMode mode)
+        {
+            previewMode = mode;
+            if (previewModeButtons != null)
+            {
+                for (int i = 0; i < previewModeButtons.Length; i++)
+                    previewModeButtons[i].Checked = i == (int)mode;
+            }
+            if ((mode == PreviewMode.Material || mode == PreviewMode.Rendered) && glControlLoaded && glControl1.Visible)
+            {
+                glControl1.MakeCurrent();
+                LoadPreviewTextures();
+            }
+            UpdatePreviewHint();
+            if (glControl1.Visible)
+                glControl1.Invalidate();
+        }
+
+        private void UpdatePreviewHint()
+        {
+            if (previewHint != null && glControlLoaded)
+                previewHint.Text = Localization.Text("Left: rotate | Right: move | Wheel: zoom | Ctrl+W: wireframe | Ctrl+S: shading mode | Ctrl+N: normals");
         }
 
         private DrawingColor SearchTextColor => SystemInformation.HighContrast ? SystemColors.WindowText : palette.Text;
@@ -811,13 +989,11 @@ namespace AssetStudioGUI
                     switch (e.KeyCode)
                     {
                         case Keys.W:
-                            //Toggle WireFrame
-                            wireFrameMode = (wireFrameMode + 1) % 3;
+                            SetPreviewMode(PreviewMode.Wireframe);
                             glControl1.Invalidate();
                             break;
                         case Keys.S:
-                            //Toggle Shade
-                            shadeMode = (shadeMode + 1) % 2;
+                            SetPreviewMode((PreviewMode)(((int)previewMode + 1) % previewModeButtons.Length));
                             glControl1.Invalidate();
                             break;
                         case Keys.N:
@@ -1155,6 +1331,10 @@ namespace AssetStudioGUI
 
         private void selectAsset(object sender, ListViewItemSelectionChangedEventArgs e)
         {
+            previewContainer.Visible = false;
+            previewMeshSplit.Visible = false;
+            previewTextureReferencesButton.Checked = false;
+            previewTextureReferencesButton.Visible = false;
             previewPanel.BackgroundImage = Properties.Resources.preview;
             previewPanel.BackgroundImageLayout = ImageLayout.Center;
             classTextBox.Visible = false;
@@ -1244,7 +1424,7 @@ namespace AssetStudioGUI
                         PreviewFont(m_Font);
                         break;
                     case Mesh m_Mesh:
-                        PreviewMesh(m_Mesh);
+                        PreviewMesh(assetItem, m_Mesh);
                         break;
                     case VideoClip _:
                     case MovieTexture _:
@@ -1534,8 +1714,9 @@ namespace AssetStudioGUI
             StatusStripUpdate("Unsupported font for preview. Try to export.");
         }
 
-        private void PreviewMesh(Mesh m_Mesh)
+        private void PreviewMesh(AssetItem assetItem, Mesh m_Mesh)
         {
+            normal2Data = null;
             m_Mesh.ProcessData();
             if (m_Mesh.m_VertexCount > 0)
             {
@@ -1581,16 +1762,22 @@ namespace AssetStudioGUI
                     offset[i] = (max[i] + min[i]) / 2;
                 }
                 float d = Math.Max(1e-5f, dist.Length);
-                modelMatrixData = Matrix4.CreateTranslation(-offset) * Matrix4.CreateScale(2f / d);
+                modelCenter = offset;
+                modelBaseScale = 2f / d;
+                modelMatrixData = Matrix4.CreateTranslation(-modelCenter) * Matrix4.CreateScale(modelBaseScale);
                 #endregion
                 #region Indicies
                 indiceData = new int[m_Mesh.m_Indices.Count];
-                for (int i = 0; i < m_Mesh.m_Indices.Count; i = i + 3)
+                int indexOffset = 0;
+                foreach (var submesh in m_Mesh.m_SubMeshes)
                 {
-                    indiceData[i] = (int)m_Mesh.m_Indices[i];
-                    indiceData[i + 1] = (int)m_Mesh.m_Indices[i + 1];
-                    indiceData[i + 2] = (int)m_Mesh.m_Indices[i + 2];
+                    int submeshIndexCount = Math.Min((int)submesh.indexCount, indiceData.Length - indexOffset);
+                    for (int i = 0; i < submeshIndexCount; i++)
+                        indiceData[indexOffset + i] = (int)(m_Mesh.m_Indices[indexOffset + i] + submesh.baseVertex);
+                    indexOffset += submeshIndexCount;
                 }
+                for (int i = indexOffset; i < indiceData.Length; i++)
+                    indiceData[i] = (int)m_Mesh.m_Indices[i];
                 #endregion
                 #region Normals
                 if (m_Mesh.m_Normals != null && m_Mesh.m_Normals.Length > 0)
@@ -1610,33 +1797,6 @@ namespace AssetStudioGUI
                 }
                 else
                     normalData = null;
-                // calculate normal by ourself
-                normal2Data = new Vector3[m_Mesh.m_VertexCount];
-                int[] normalCalculatedCount = new int[m_Mesh.m_VertexCount];
-                for (int i = 0; i < m_Mesh.m_VertexCount; i++)
-                {
-                    normal2Data[i] = Vector3.Zero;
-                    normalCalculatedCount[i] = 0;
-                }
-                for (int i = 0; i < m_Mesh.m_Indices.Count; i = i + 3)
-                {
-                    Vector3 dir1 = vertexData[indiceData[i + 1]] - vertexData[indiceData[i]];
-                    Vector3 dir2 = vertexData[indiceData[i + 2]] - vertexData[indiceData[i]];
-                    Vector3 normal = Vector3.Cross(dir1, dir2);
-                    normal.Normalize();
-                    for (int j = 0; j < 3; j++)
-                    {
-                        normal2Data[indiceData[i + j]] += normal;
-                        normalCalculatedCount[indiceData[i + j]]++;
-                    }
-                }
-                for (int i = 0; i < m_Mesh.m_VertexCount; i++)
-                {
-                    if (normalCalculatedCount[i] == 0)
-                        normal2Data[i] = new Vector3(0, 1, 0);
-                    else
-                        normal2Data[i] /= normalCalculatedCount[i];
-                }
                 #endregion
                 #region Colors
                 if (m_Mesh.m_Colors != null && m_Mesh.m_Colors.Length == m_Mesh.m_VertexCount * 3)
@@ -1668,15 +1828,60 @@ namespace AssetStudioGUI
                     colorData = new Vector4[m_Mesh.m_VertexCount];
                     for (int c = 0; c < m_Mesh.m_VertexCount; c++)
                     {
-                        colorData[c] = new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
+                        colorData[c] = Vector4.One;
                     }
                 }
                 #endregion
+                var uv = m_Mesh.GetUV(0);
+                if (uv != null && uv.Length >= m_Mesh.m_VertexCount * 2)
+                {
+                    uvData = new Vector2[m_Mesh.m_VertexCount];
+                    int uvStride = uv.Length / m_Mesh.m_VertexCount;
+                    for (int i = 0; i < uvData.Length; i++)
+                    {
+                        uvData[i] = new Vector2(uv[i * uvStride], uv[i * uvStride + 1]);
+                    }
+                }
+                else
+                {
+                    uvData = null;
+                }
+                var lightmapUV = m_Mesh.GetUV(1);
+                if (lightmapUV != null && lightmapUV.Length >= m_Mesh.m_VertexCount * 2)
+                {
+                    lightmapUVData = new Vector2[m_Mesh.m_VertexCount];
+                    int lightmapUVStride = lightmapUV.Length / m_Mesh.m_VertexCount;
+                    for (int i = 0; i < lightmapUVData.Length; i++)
+                        lightmapUVData[i] = new Vector2(lightmapUV[i * lightmapUVStride], lightmapUV[i * lightmapUVStride + 1]);
+                }
+                else
+                {
+                    lightmapUVData = null;
+                }
+                if (m_Mesh.m_Tangents != null && m_Mesh.m_Tangents.Length == m_Mesh.m_VertexCount * 4)
+                {
+                    tangentData = new Vector4[m_Mesh.m_VertexCount];
+                    for (int i = 0; i < tangentData.Length; i++)
+                        tangentData[i] = new Vector4(m_Mesh.m_Tangents[i * 4], m_Mesh.m_Tangents[i * 4 + 1], m_Mesh.m_Tangents[i * 4 + 2], m_Mesh.m_Tangents[i * 4 + 3]);
+                }
+                else
+                {
+                    tangentData = null;
+                }
+                BuildPreviewSubmeshes(assetItem, m_Mesh);
+                previewMeshSplit.Visible = true;
+                previewTextureReferencesButton.Checked = false;
+                previewTextureReferencesButton.Visible = tabControl2.SelectedIndex == 0;
+                if (previewMode == PreviewMode.Material || previewMode == PreviewMode.Rendered)
+                {
+                    glControl1.MakeCurrent();
+                    LoadPreviewTextures();
+                }
+                previewContainer.Visible = true;
                 glControl1.Visible = true;
+                ChangeGLSize(glControl1.Size);
+                UpdatePreviewHint();
                 CreateVAO();
-                StatusStripUpdate("Using OpenGL Version: " + GL.GetString(StringName.Version) + "\n"
-                                  + "'Mouse Left'=Rotate | 'Mouse Right'=Move | 'Mouse Wheel'=Zoom \n"
-                                  + "'Ctrl W'=Wireframe | 'Ctrl S'=Shade | 'Ctrl N'=ReNormal ");
             }
             else
             {
@@ -1739,6 +1944,512 @@ namespace AssetStudioGUI
             }
         }
 
+        private sealed class PreviewSubmesh
+        {
+            public int FirstIndex;
+            public int IndexCount;
+            public int BaseColorTexture;
+            public int MetallicTexture;
+            public int SpecularTexture;
+            public int NormalTexture;
+            public int EmissionTexture;
+            public int AmbientOcclusionTexture;
+            public Texture2D BaseColorTextureAsset;
+            public Texture2D MetallicTextureAsset;
+            public Texture2D SpecularTextureAsset;
+            public Texture2D NormalTextureAsset;
+            public Texture2D EmissionTextureAsset;
+            public Texture2D AmbientOcclusionTextureAsset;
+            public Vector4 BaseColorFactor;
+            public Vector2 BaseColorScale;
+            public Vector2 BaseColorOffset;
+            public Vector2 MetallicScale = Vector2.One;
+            public Vector2 MetallicOffset;
+            public Vector2 SpecularScale = Vector2.One;
+            public Vector2 SpecularOffset;
+            public Vector2 NormalScale = Vector2.One;
+            public Vector2 NormalOffset;
+            public Vector2 EmissionScale = Vector2.One;
+            public Vector2 EmissionOffset;
+            public Vector2 AmbientOcclusionScale = Vector2.One;
+            public Vector2 AmbientOcclusionOffset;
+            public Vector4 SpecularColor = new Vector4(0.04f, 0.04f, 0.04f, 1f);
+            public Vector4 EmissionColor;
+            public float Shininess = 20f;
+            public float Metallic;
+            public float Smoothness = 0.5f;
+            public float NormalStrength = 1f;
+            public float OcclusionStrength = 1f;
+            public bool HasAlphaTest;
+            public float AlphaCutoff = 0.5f;
+            public int LightmapTexture;
+            public Texture2D LightmapTextureAsset;
+            public Vector2 LightmapScale = Vector2.One;
+            public Vector2 LightmapOffset;
+        }
+
+        private sealed class PreviewTextureReference
+        {
+            public Texture2D Texture;
+            public bool ShouldPreview;
+        }
+
+        private enum PreviewTextureKind
+        {
+            Unsupported,
+            BaseColor,
+            Metallic,
+            Specular,
+            Normal,
+            Emission,
+            AmbientOcclusion
+        }
+
+        private static PreviewTextureKind GetPreviewTextureKind(SerializedProperty property)
+        {
+            if (property == null || property.m_Type != SerializedPropertyType.Texture)
+                return PreviewTextureKind.Unsupported;
+
+            string metadata = string.Join(" ", property.m_Attributes ?? Array.Empty<string>()) + " " + property.m_Description;
+            return GetPreviewTextureKind(property.m_Name, metadata);
+        }
+
+        private static PreviewTextureKind GetPreviewTextureKind(string propertyName, string metadata = null)
+        {
+            string name = (propertyName ?? string.Empty).Trim();
+            if (name.StartsWith("_Detail", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("_ParallaxMap", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("_HeightMap", StringComparison.OrdinalIgnoreCase))
+                return PreviewTextureKind.Unsupported;
+
+            switch (name.ToLowerInvariant())
+            {
+                case "_maintex": case "_basemap": case "_basecolormap": case "_albedo": case "_albedomap": case "_diffuse": case "_diffusemap":
+                    return PreviewTextureKind.BaseColor;
+                case "_bumpmap": case "_normalmap":
+                    return PreviewTextureKind.Normal;
+                case "_metallicglossmap": case "_metallicmap": case "_metalnessmap":
+                    return PreviewTextureKind.Metallic;
+                case "_specglossmap": case "_specularmap":
+                    return PreviewTextureKind.Specular;
+                case "_emissionmap": case "_emissivemap":
+                    return PreviewTextureKind.Emission;
+                case "_occlusionmap": case "_ambientocclusionmap":
+                    return PreviewTextureKind.AmbientOcclusion;
+            }
+
+            string normalizedName = name.TrimStart('_').Replace("_", string.Empty).ToLowerInvariant();
+            metadata = (metadata ?? string.Empty).ToLowerInvariant();
+
+            if (metadata.Contains("normal") || normalizedName.Contains("normal") || normalizedName.Contains("bump"))
+                return PreviewTextureKind.Normal;
+            if (metadata.Contains("emission") || normalizedName.Contains("emission") || normalizedName.Contains("emissive"))
+                return PreviewTextureKind.Emission;
+            if (metadata.Contains("occlusion") || normalizedName.Contains("occlusion") || normalizedName.Contains("ambientocclusion"))
+                return PreviewTextureKind.AmbientOcclusion;
+            if (metadata.Contains("metallic") || metadata.Contains("metalness")
+                || normalizedName.Contains("metallic") || normalizedName.Contains("metalness"))
+                return PreviewTextureKind.Metallic;
+            if (metadata.Contains("specular") || normalizedName.Contains("specular") || normalizedName.Contains("specgloss"))
+                return PreviewTextureKind.Specular;
+            if (metadata.Contains("albedo") || metadata.Contains("base color") || metadata.Contains("basecolor")
+                || metadata.Contains("diffuse") || normalizedName.Contains("maintex") || normalizedName.Contains("basemap")
+                || normalizedName.Contains("basecolormap") || normalizedName.Contains("albedo")
+                || normalizedName.Contains("diffuse") || normalizedName == "colormap")
+                return PreviewTextureKind.BaseColor;
+
+            return PreviewTextureKind.Unsupported;
+        }
+
+        private static bool PreviewPropertyMatches(SerializedProperty property, string semantic)
+        {
+            if (property == null)
+                return false;
+
+            string name = (property.m_Name ?? string.Empty).Replace("_", string.Empty).ToLowerInvariant();
+            string metadata = (string.Join(" ", property.m_Attributes ?? Array.Empty<string>()) + " " + property.m_Description).ToLowerInvariant();
+            return name.Contains(semantic) || metadata.Contains(semantic);
+        }
+
+        private void BuildPreviewSubmeshes(AssetItem assetItem, Mesh mesh)
+        {
+            previewSubmeshes.Clear();
+            previewTextureReferences.Items.Clear();
+            var renderers = new List<Renderer>();
+            if (assetItem.TreeNode?.gameObject is GameObject gameObject)
+            {
+                if (gameObject.m_MeshFilter?.m_Mesh.TryGet(out var filteredMesh) == true && ReferenceEquals(filteredMesh, mesh))
+                {
+                    if (gameObject.m_MeshRenderer != null)
+                        renderers.Add(gameObject.m_MeshRenderer);
+                }
+                else if (gameObject.m_SkinnedMeshRenderer?.m_Mesh.TryGet(out var skinnedMesh) == true && ReferenceEquals(skinnedMesh, mesh))
+                    renderers.Add(gameObject.m_SkinnedMeshRenderer);
+            }
+            if (renderers.Count == 0 || renderers[0].m_StaticBatchInfo?.subMeshCount > 0)
+            {
+                foreach (var candidate in assetsManager.assetsFileList.SelectMany(file => file.Objects).OfType<GameObject>())
+                {
+                    if (candidate.m_MeshFilter?.m_Mesh.TryGet(out var filteredMesh) == true && ReferenceEquals(filteredMesh, mesh))
+                    {
+                        if (candidate.m_MeshRenderer != null && !renderers.Contains(candidate.m_MeshRenderer))
+                            renderers.Add(candidate.m_MeshRenderer);
+                    }
+                    if (candidate.m_SkinnedMeshRenderer?.m_Mesh.TryGet(out var skinnedMesh) == true && ReferenceEquals(skinnedMesh, mesh))
+                    {
+                        if (!renderers.Contains(candidate.m_SkinnedMeshRenderer))
+                            renderers.Add(candidate.m_SkinnedMeshRenderer);
+                    }
+                }
+            }
+
+            var materialBySubmesh = new Dictionary<int, Material>();
+            var rendererBySubmesh = new Dictionary<int, Renderer>();
+            foreach (var renderer in renderers)
+            {
+                if (renderer.m_Materials == null)
+                    continue;
+                if (renderer.m_StaticBatchInfo?.subMeshCount > 0)
+                {
+                    for (int i = 0; i < renderer.m_StaticBatchInfo.subMeshCount && i < renderer.m_Materials.Length; i++)
+                    {
+                        int submeshIndex = renderer.m_StaticBatchInfo.firstSubMesh + i;
+                        if (renderer.m_Materials[i].TryGet(out Material material))
+                        {
+                            materialBySubmesh[submeshIndex] = material;
+                            rendererBySubmesh[submeshIndex] = renderer;
+                        }
+                    }
+                }
+                else if (renderer.m_SubsetIndices?.Length > 0)
+                {
+                    for (int i = 0; i < renderer.m_SubsetIndices.Length && i < renderer.m_Materials.Length; i++)
+                    {
+                        if (renderer.m_Materials[i].TryGet(out Material material))
+                        {
+                            materialBySubmesh[(int)renderer.m_SubsetIndices[i]] = material;
+                            rendererBySubmesh[(int)renderer.m_SubsetIndices[i]] = renderer;
+                        }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < mesh.m_SubMeshes.Length && i < renderer.m_Materials.Length; i++)
+                    {
+                        if (renderer.m_Materials[i].TryGet(out Material material))
+                        {
+                            materialBySubmesh[i] = material;
+                            rendererBySubmesh[i] = renderer;
+                        }
+                    }
+                }
+            }
+
+            int firstIndex = 0;
+            for (int i = 0; i < mesh.m_SubMeshes.Length; i++)
+            {
+                int indexCount = (int)mesh.m_SubMeshes[i].indexCount;
+                if (indexCount <= 0)
+                    continue;
+                if (firstIndex + indexCount > indiceData.Length)
+                    break;
+
+                var previewSubmesh = new PreviewSubmesh
+                {
+                    FirstIndex = firstIndex,
+                    IndexCount = indexCount,
+                    BaseColorFactor = new Vector4(1f, 1f, 1f, 1f),
+                    BaseColorScale = Vector2.One
+                };
+                firstIndex += indexCount;
+
+                if (materialBySubmesh.TryGetValue(i, out Material material))
+                {
+                    var keywords = new HashSet<string>(material.m_ShaderKeywords.Concat(material.m_ValidKeywords), StringComparer.Ordinal);
+                    previewSubmesh.HasAlphaTest = keywords.Contains("_ALPHATEST_ON");
+                    if (rendererBySubmesh.TryGetValue(i, out var submeshRenderer))
+                    {
+                        var lightmap = assetsManager.assetsFileList.SelectMany(file => file.Objects).OfType<Texture2D>()
+                            .Where(texture => texture.m_Name.StartsWith("Lightmap-", StringComparison.Ordinal)
+                                && texture.m_Name.EndsWith("_comp_light", StringComparison.Ordinal))
+                            .OrderBy(texture => int.TryParse(new string(texture.m_Name.Skip("Lightmap-".Length).TakeWhile(char.IsDigit).ToArray()), out int index)
+                                ? index : int.MaxValue)
+                            .ElementAtOrDefault((int)submeshRenderer.m_LightmapIndex);
+                        if (submeshRenderer.m_LightmapIndex != 0xFFFF && lightmapUVData != null && lightmap != null)
+                        {
+                            previewSubmesh.LightmapTextureAsset = lightmap;
+                            previewSubmesh.LightmapScale = new Vector2(submeshRenderer.m_LightmapTilingOffset.X, submeshRenderer.m_LightmapTilingOffset.Y);
+                            previewSubmesh.LightmapOffset = new Vector2(submeshRenderer.m_LightmapTilingOffset.Z, submeshRenderer.m_LightmapTilingOffset.W);
+                        }
+                    }
+                    material.m_Shader.TryGet(out Shader shader);
+                    var shaderProperties = shader?.m_ParsedForm?.m_PropInfo?.m_Props?
+                        .Where(property => !string.IsNullOrEmpty(property.m_Name))
+                        .GroupBy(property => property.m_Name, StringComparer.Ordinal)
+                        .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+                    foreach (var color in material.m_SavedProperties.m_Colors)
+                    {
+                        SerializedProperty shaderProperty = null;
+                        shaderProperties?.TryGetValue(color.Key, out shaderProperty);
+                        if ((color.Key == "_EmissionColor" || PreviewPropertyMatches(shaderProperty, "emission")) && keywords.Contains("_EMISSION"))
+                            previewSubmesh.EmissionColor = new Vector4(color.Value.R, color.Value.G, color.Value.B, color.Value.A);
+                        else if (color.Key == "_SpecColor" || PreviewPropertyMatches(shaderProperty, "specular"))
+                            previewSubmesh.SpecularColor = new Vector4(color.Value.R, color.Value.G, color.Value.B, color.Value.A);
+                        else if (color.Key == "_Color" || color.Key == "_BaseColor"
+                            || PreviewPropertyMatches(shaderProperty, "albedo")
+                            || PreviewPropertyMatches(shaderProperty, "base color")
+                            || PreviewPropertyMatches(shaderProperty, "basecolor")
+                            || PreviewPropertyMatches(shaderProperty, "diffuse"))
+                            previewSubmesh.BaseColorFactor = new Vector4(color.Value.R, color.Value.G, color.Value.B, color.Value.A);
+                    }
+                    foreach (var value in material.m_SavedProperties.m_Floats)
+                    {
+                        SerializedProperty shaderProperty = null;
+                        shaderProperties?.TryGetValue(value.Key, out shaderProperty);
+                        if (value.Key == "_Shininess" || PreviewPropertyMatches(shaderProperty, "shininess"))
+                            previewSubmesh.Shininess = Math.Max(1f, value.Value * 128f);
+                        else if (value.Key == "_Metallic" || PreviewPropertyMatches(shaderProperty, "metallic")
+                            || PreviewPropertyMatches(shaderProperty, "metalness"))
+                            previewSubmesh.Metallic = value.Value;
+                        else if (value.Key == "_Smoothness" || value.Key == "_Glossiness"
+                            || PreviewPropertyMatches(shaderProperty, "smoothness")
+                            || PreviewPropertyMatches(shaderProperty, "glossiness"))
+                            previewSubmesh.Smoothness = value.Value;
+                        else if (value.Key == "_BumpScale" || PreviewPropertyMatches(shaderProperty, "bumpscale"))
+                            previewSubmesh.NormalStrength = value.Value;
+                        else if (value.Key == "_Cutoff")
+                            previewSubmesh.AlphaCutoff = value.Value;
+                        else if (value.Key == "_GlossMapScale")
+                            previewSubmesh.Smoothness = value.Value;
+                        else if (value.Key == "_OcclusionStrength")
+                            previewSubmesh.OcclusionStrength = value.Value;
+                    }
+
+                    foreach (var texEnv in material.m_SavedProperties.m_TexEnvs)
+                    {
+                        Texture referencedTexture = null;
+                        bool hasTexture = texEnv.Value.m_Texture.TryGet<Texture>(out referencedTexture);
+                        Texture2D texture = referencedTexture as Texture2D;
+
+                        SerializedProperty shaderProperty = null;
+                        if (shaderProperties != null)
+                            shaderProperties.TryGetValue(texEnv.Key, out shaderProperty);
+                        if (shaderProperty?.m_Type != SerializedPropertyType.Texture)
+                            shaderProperty = null;
+                        var textureKind = shaderProperty != null
+                            ? GetPreviewTextureKind(shaderProperty)
+                            : GetPreviewTextureKind(texEnv.Key);
+                        string kindName = textureKind == PreviewTextureKind.Unsupported
+                            ? Localization.Text("Unrecognized")
+                            : Localization.Text(textureKind switch
+                            {
+                                PreviewTextureKind.BaseColor => "Base Color",
+                                PreviewTextureKind.AmbientOcclusion => "Ambient Occlusion",
+                                _ => textureKind.ToString()
+                            });
+                        string textureName = hasTexture
+                            ? referencedTexture.m_Name
+                            : texEnv.Value.m_Texture.m_PathID == 0
+                                ? Localization.Text("None")
+                                : $"{Localization.Text("Missing")} (PathID {texEnv.Value.m_Texture.m_PathID})";
+                        var row = new ListViewItem((i + 1).ToString(CultureInfo.InvariantCulture));
+                        row.SubItems.Add(material.m_Name);
+                        row.SubItems.Add(texEnv.Key);
+                        row.SubItems.Add(textureName);
+                        row.SubItems.Add(kindName);
+                        row.SubItems.Add(texture != null ? $"{texture.m_Width}×{texture.m_Height}" : "—");
+                        row.SubItems.Add(!hasTexture ? Localization.Text("Missing")
+                            : texture == null ? Localization.Text("Unsupported texture")
+                            : textureKind == PreviewTextureKind.Unsupported ? Localization.Text("Not previewed")
+                            : uvData == null ? Localization.Text("No UV")
+                            : textureKind == PreviewTextureKind.Normal && tangentData == null ? Localization.Text("No tangents")
+                            : Localization.Text("Pending"));
+                        previewTextureReferences.Items.Add(row);
+
+                        if (texture == null || uvData == null)
+                            continue;
+                        bool assigned = false;
+                        switch (textureKind)
+                        {
+                            case PreviewTextureKind.BaseColor:
+                                previewSubmesh.BaseColorTextureAsset = texture;
+                                previewSubmesh.BaseColorScale = new Vector2(texEnv.Value.m_Scale.X, texEnv.Value.m_Scale.Y);
+                                previewSubmesh.BaseColorOffset = new Vector2(texEnv.Value.m_Offset.X, texEnv.Value.m_Offset.Y);
+                                assigned = true;
+                                break;
+                            case PreviewTextureKind.Metallic:
+                                if (keywords.Contains("_METALLICGLOSSMAP"))
+                                {
+                                    previewSubmesh.MetallicTextureAsset = texture;
+                                    assigned = true;
+                                }
+                                break;
+                            case PreviewTextureKind.Specular:
+                                if (keywords.Contains("_SPECGLOSSMAP"))
+                                {
+                                    previewSubmesh.SpecularTextureAsset = texture;
+                                    assigned = true;
+                                }
+                                break;
+                            case PreviewTextureKind.Normal:
+                                if (tangentData != null && keywords.Contains("_NORMALMAP"))
+                                {
+                                    previewSubmesh.NormalTextureAsset = texture;
+                                    assigned = true;
+                                }
+                                break;
+                            case PreviewTextureKind.Emission:
+                                if (keywords.Contains("_EMISSION"))
+                                {
+                                    previewSubmesh.EmissionTextureAsset = texture;
+                                    assigned = true;
+                                }
+                                break;
+                            case PreviewTextureKind.AmbientOcclusion:
+                                previewSubmesh.AmbientOcclusionTextureAsset = texture;
+                                assigned = true;
+                                break;
+                        }
+                        if (assigned)
+                            SetPreviewMapTransform(previewSubmesh, textureKind, texEnv.Value);
+                        row.Tag = new PreviewTextureReference
+                        {
+                            Texture = texture,
+                            ShouldPreview = assigned && uvData != null
+                        };
+                    }
+                }
+
+                previewSubmeshes.Add(previewSubmesh);
+            }
+            if (previewSubmeshes.Count == 0 && indiceData.Length > 0)
+            {
+                previewSubmeshes.Add(new PreviewSubmesh
+                {
+                    IndexCount = indiceData.Length,
+                    BaseColorFactor = new Vector4(1f, 1f, 1f, 1f),
+                    BaseColorScale = Vector2.One
+                });
+            }
+        }
+
+        private void PreviewTextureReference_DoubleClick(object sender, EventArgs e)
+        {
+            if (previewTextureReferences.SelectedItems.Count == 0
+                || previewTextureReferences.SelectedItems[0].Tag is not PreviewTextureReference reference
+                || reference.Texture == null)
+                return;
+
+            int index = visibleAssets.FindIndex(item => ReferenceEquals(item.Asset, reference.Texture));
+            if (index >= 0)
+            {
+                assetListView.SelectedIndices.Clear();
+                assetListView.SelectedIndices.Add(index);
+                assetListView.EnsureVisible(index);
+            }
+        }
+
+        private void LoadPreviewTextures()
+        {
+            foreach (var submesh in previewSubmeshes)
+            {
+                submesh.BaseColorTexture = CreatePreviewTexture(submesh.BaseColorTextureAsset);
+                submesh.MetallicTexture = CreatePreviewTexture(submesh.MetallicTextureAsset);
+                submesh.SpecularTexture = CreatePreviewTexture(submesh.SpecularTextureAsset);
+                submesh.NormalTexture = CreatePreviewTexture(submesh.NormalTextureAsset);
+                submesh.EmissionTexture = CreatePreviewTexture(submesh.EmissionTextureAsset);
+                submesh.AmbientOcclusionTexture = CreatePreviewTexture(submesh.AmbientOcclusionTextureAsset);
+                submesh.LightmapTexture = CreatePreviewTexture(submesh.LightmapTextureAsset);
+            }
+            foreach (ListViewItem row in previewTextureReferences.Items)
+            {
+                if (row.Tag is not PreviewTextureReference reference)
+                    continue;
+                row.SubItems[6].Text = reference.Texture == null
+                    ? Localization.Text("Missing")
+                    : !reference.ShouldPreview
+                        ? Localization.Text("Not previewed")
+                        : previewTextureCache.ContainsKey(reference.Texture)
+                            ? Localization.Text("Ready")
+                            : Localization.Text("Decode failed");
+            }
+        }
+
+        private static void SetPreviewMapTransform(PreviewSubmesh submesh, PreviewTextureKind property, UnityTexEnv textureEnvironment)
+        {
+            var scale = new Vector2(textureEnvironment.m_Scale.X, textureEnvironment.m_Scale.Y);
+            var offset = new Vector2(textureEnvironment.m_Offset.X, textureEnvironment.m_Offset.Y);
+            switch (property)
+            {
+                case PreviewTextureKind.BaseColor: submesh.BaseColorScale = scale; submesh.BaseColorOffset = offset; break;
+                case PreviewTextureKind.Metallic: submesh.MetallicScale = scale; submesh.MetallicOffset = offset; break;
+                case PreviewTextureKind.Specular: submesh.SpecularScale = scale; submesh.SpecularOffset = offset; break;
+                case PreviewTextureKind.Normal: submesh.NormalScale = scale; submesh.NormalOffset = offset; break;
+                case PreviewTextureKind.Emission: submesh.EmissionScale = scale; submesh.EmissionOffset = offset; break;
+                case PreviewTextureKind.AmbientOcclusion: submesh.AmbientOcclusionScale = scale; submesh.AmbientOcclusionOffset = offset; break;
+            }
+        }
+
+        private int CreatePreviewTexture(Texture2D texture)
+        {
+            if (texture == null)
+                return 0;
+            if (previewTextureCache.TryGetValue(texture, out int cachedTexture))
+                return cachedTexture;
+
+            try
+            {
+                using (var image = texture.ConvertToImage(false))
+                {
+                    if (image == null)
+                    {
+                        Logger.Warning($"Unable to decode preview texture {texture.m_Name}");
+                        return 0;
+                    }
+
+                    var pixels = new byte[image.Width * image.Height * 4];
+                    System.Runtime.InteropServices.Marshal.Copy(image.GetPixels(), pixels, 0, pixels.Length);
+                    GL.GenTextures(1, out int textureId);
+                    GL.BindTexture(TextureTarget.Texture2D, textureId);
+                    var filterMode = texture.m_TextureSettings.m_FilterMode == 0 ? TextureMinFilter.Nearest : TextureMinFilter.Linear;
+                    GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)filterMode);
+                    GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter,
+                        (int)(filterMode == TextureMinFilter.Nearest ? TextureMagFilter.Nearest : TextureMagFilter.Linear));
+                    var wrapMode = texture.m_TextureSettings.m_WrapMode == 1 ? TextureWrapMode.ClampToEdge : TextureWrapMode.Repeat;
+                    GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)wrapMode);
+                    GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)wrapMode);
+                    var pinnedPixels = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+                    try
+                    {
+                        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba, image.Width, image.Height, 0,
+                            PixelFormat.Bgra, PixelType.UnsignedByte, pinnedPixels.AddrOfPinnedObject());
+                    }
+                    finally
+                    {
+                        pinnedPixels.Free();
+                    }
+                    previewTextures.Add(textureId);
+                    previewTextureCache.Add(texture, textureId);
+                    return textureId;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Unable to load preview texture {texture.m_Name}: {ex.Message}");
+                return 0;
+            }
+        }
+
+        private void ClearPreviewTextures()
+        {
+            foreach (int texture in previewTextures)
+                GL.DeleteTexture(texture);
+            previewTextures.Clear();
+            previewTextureCache.Clear();
+            previewSubmeshes.Clear();
+        }
+
         private void StatusStripUpdate(string statusText)
         {
             statusText = Localization.Text(statusText)
@@ -1769,6 +2480,12 @@ namespace AssetStudioGUI
         private void ResetForm(bool clearAssetsManager = true)
         {
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
+            previewContainer.Visible = false;
+            if (glControlLoaded)
+            {
+                glControl1.MakeCurrent();
+                ClearPreviewTextures();
+            }
             if (clearAssetsManager)
             {
                 assetsManager.Clear();
@@ -2546,24 +3263,95 @@ namespace AssetStudioGUI
             pgmID = GL.CreateProgram();
             LoadShader("vs", ShaderType.VertexShader, pgmID, out int vsID);
             LoadShader("fs", ShaderType.FragmentShader, pgmID, out int fsID);
+            GL.BindAttribLocation(pgmID, 0, "vertexPosition");
+            GL.BindAttribLocation(pgmID, 1, "normalDirection");
             GL.LinkProgram(pgmID);
 
             pgmColorID = GL.CreateProgram();
             LoadShader("vs", ShaderType.VertexShader, pgmColorID, out vsID);
             LoadShader("fsColor", ShaderType.FragmentShader, pgmColorID, out fsID);
+            GL.BindAttribLocation(pgmColorID, 0, "vertexPosition");
+            GL.BindAttribLocation(pgmColorID, 1, "normalDirection");
+            GL.BindAttribLocation(pgmColorID, 2, "vertexColor");
             GL.LinkProgram(pgmColorID);
 
             pgmBlackID = GL.CreateProgram();
             LoadShader("vs", ShaderType.VertexShader, pgmBlackID, out vsID);
             LoadShader("fsBlack", ShaderType.FragmentShader, pgmBlackID, out fsID);
+            GL.BindAttribLocation(pgmBlackID, 0, "vertexPosition");
+            GL.BindAttribLocation(pgmBlackID, 1, "normalDirection");
             GL.LinkProgram(pgmBlackID);
+
+            pgmTextureID = GL.CreateProgram();
+            LoadShader("vsTexture", ShaderType.VertexShader, pgmTextureID, out vsID);
+            LoadShader("fsTexture", ShaderType.FragmentShader, pgmTextureID, out fsID);
+            GL.BindAttribLocation(pgmTextureID, 0, "vertexPosition");
+            GL.BindAttribLocation(pgmTextureID, 1, "normalDirection");
+            GL.BindAttribLocation(pgmTextureID, 2, "vertexUV");
+            GL.BindAttribLocation(pgmTextureID, 3, "tangentDirection");
+            GL.BindAttribLocation(pgmTextureID, 4, "vertexColor");
+            GL.BindAttribLocation(pgmTextureID, 5, "vertexLightmapUV");
+            GL.LinkProgram(pgmTextureID);
+
+            pgmSolidID = GL.CreateProgram();
+            LoadShader("vs", ShaderType.VertexShader, pgmSolidID, out vsID);
+            LoadShader("fsSolid", ShaderType.FragmentShader, pgmSolidID, out fsID);
+            GL.BindAttribLocation(pgmSolidID, 0, "vertexPosition");
+            GL.BindAttribLocation(pgmSolidID, 1, "normalDirection");
+            GL.LinkProgram(pgmSolidID);
 
             attributeVertexPosition = GL.GetAttribLocation(pgmID, "vertexPosition");
             attributeNormalDirection = GL.GetAttribLocation(pgmID, "normalDirection");
             attributeVertexColor = GL.GetAttribLocation(pgmColorID, "vertexColor");
+            attributeTextureVertexColor = GL.GetAttribLocation(pgmTextureID, "vertexColor");
+            attributeVertexUV = GL.GetAttribLocation(pgmTextureID, "vertexUV");
+            textureAttributeVertexPosition = GL.GetAttribLocation(pgmTextureID, "vertexPosition");
+            textureAttributeNormalDirection = GL.GetAttribLocation(pgmTextureID, "normalDirection");
+            attributeVertexTangent = GL.GetAttribLocation(pgmTextureID, "tangentDirection");
+            attributeVertexLightmapUV = GL.GetAttribLocation(pgmTextureID, "vertexLightmapUV");
             uniformModelMatrix = GL.GetUniformLocation(pgmID, "modelMatrix");
             uniformViewMatrix = GL.GetUniformLocation(pgmID, "viewMatrix");
             uniformProjMatrix = GL.GetUniformLocation(pgmID, "projMatrix");
+            uniformBaseColorTexture = GL.GetUniformLocation(pgmTextureID, "baseColorTexture");
+            uniformBaseColorFactor = GL.GetUniformLocation(pgmTextureID, "baseColorFactor");
+            uniformBaseColorScale = GL.GetUniformLocation(pgmTextureID, "baseColorScale");
+            uniformBaseColorOffset = GL.GetUniformLocation(pgmTextureID, "baseColorOffset");
+            uniformHasBaseColorTexture = GL.GetUniformLocation(pgmTextureID, "hasBaseColorTexture");
+            uniformPreviewMode = GL.GetUniformLocation(pgmTextureID, "previewMode");
+            uniformSpecularColor = GL.GetUniformLocation(pgmTextureID, "specularColor");
+            uniformEmissionColor = GL.GetUniformLocation(pgmTextureID, "emissionColor");
+            uniformShininess = GL.GetUniformLocation(pgmTextureID, "shininess");
+            uniformMetallicTexture = GL.GetUniformLocation(pgmTextureID, "metallicTexture");
+            uniformSpecularTexture = GL.GetUniformLocation(pgmTextureID, "specularTexture");
+            uniformNormalTexture = GL.GetUniformLocation(pgmTextureID, "normalTexture");
+            uniformEmissionTexture = GL.GetUniformLocation(pgmTextureID, "emissionTexture");
+            uniformAmbientOcclusionTexture = GL.GetUniformLocation(pgmTextureID, "ambientOcclusionTexture");
+            uniformLightmapTexture = GL.GetUniformLocation(pgmTextureID, "lightmapTexture");
+            uniformHasMetallicTexture = GL.GetUniformLocation(pgmTextureID, "hasMetallicTexture");
+            uniformHasSpecularTexture = GL.GetUniformLocation(pgmTextureID, "hasSpecularTexture");
+            uniformHasNormalTexture = GL.GetUniformLocation(pgmTextureID, "hasNormalTexture");
+            uniformHasEmissionTexture = GL.GetUniformLocation(pgmTextureID, "hasEmissionTexture");
+            uniformHasAmbientOcclusionTexture = GL.GetUniformLocation(pgmTextureID, "hasAmbientOcclusionTexture");
+            uniformMetallic = GL.GetUniformLocation(pgmTextureID, "metallic");
+            uniformSmoothness = GL.GetUniformLocation(pgmTextureID, "smoothness");
+            uniformMetallicScale = GL.GetUniformLocation(pgmTextureID, "metallicScale");
+            uniformMetallicOffset = GL.GetUniformLocation(pgmTextureID, "metallicOffset");
+            uniformSpecularScale = GL.GetUniformLocation(pgmTextureID, "specularScale");
+            uniformSpecularOffset = GL.GetUniformLocation(pgmTextureID, "specularOffset");
+            uniformNormalScale = GL.GetUniformLocation(pgmTextureID, "normalScale");
+            uniformNormalOffset = GL.GetUniformLocation(pgmTextureID, "normalOffset");
+            uniformEmissionScale = GL.GetUniformLocation(pgmTextureID, "emissionScale");
+            uniformEmissionOffset = GL.GetUniformLocation(pgmTextureID, "emissionOffset");
+            uniformAmbientOcclusionScale = GL.GetUniformLocation(pgmTextureID, "ambientOcclusionScale");
+            uniformAmbientOcclusionOffset = GL.GetUniformLocation(pgmTextureID, "ambientOcclusionOffset");
+            uniformNormalStrength = GL.GetUniformLocation(pgmTextureID, "normalStrength");
+            uniformHasAlphaTest = GL.GetUniformLocation(pgmTextureID, "hasAlphaTest");
+            uniformAlphaCutoff = GL.GetUniformLocation(pgmTextureID, "alphaCutoff");
+            uniformHasLightmap = GL.GetUniformLocation(pgmTextureID, "hasLightmap");
+            uniformLightmapScale = GL.GetUniformLocation(pgmTextureID, "lightmapScale");
+            uniformLightmapOffset = GL.GetUniformLocation(pgmTextureID, "lightmapOffset");
+            uniformOcclusionStrength = GL.GetUniformLocation(pgmTextureID, "occlusionStrength");
+            uniformSolidColor = GL.GetUniformLocation(pgmSolidID, "solidColor");
         }
 
         private static void LoadShader(string filename, ShaderType type, int program, out int address)
@@ -2572,11 +3360,17 @@ namespace AssetStudioGUI
             var str = (string)Properties.Resources.ResourceManager.GetObject(filename);
             GL.ShaderSource(address, str);
             GL.CompileShader(address);
+            GL.GetShader(address, ShaderParameter.CompileStatus, out int compiled);
+            if (compiled == 0)
+            {
+                Logger.Error($"Unable to compile {filename} shader: {GL.GetShaderInfoLog(address)}");
+                return;
+            }
             GL.AttachShader(program, address);
             GL.DeleteShader(address);
         }
 
-        private static void CreateVBO(out int vboAddress, Vector3[] data, int address)
+        private static void CreateVBO(out int vboAddress, Vector3[] data, int address, int secondAddress = -1)
         {
             GL.GenBuffers(1, out vboAddress);
             GL.BindBuffer(BufferTarget.ArrayBuffer, vboAddress);
@@ -2586,6 +3380,11 @@ namespace AssetStudioGUI
                                     BufferUsageHint.StaticDraw);
             GL.VertexAttribPointer(address, 3, VertexAttribPointerType.Float, false, 0, 0);
             GL.EnableVertexAttribArray(address);
+            if (secondAddress >= 0)
+            {
+                GL.VertexAttribPointer(secondAddress, 3, VertexAttribPointerType.Float, false, 0, 0);
+                GL.EnableVertexAttribArray(secondAddress);
+            }
         }
 
         private static void CreateVBO(out int vboAddress, Vector4[] data, int address)
@@ -2606,6 +3405,35 @@ namespace AssetStudioGUI
             GL.UniformMatrix4(address, false, ref data);
         }
 
+        private void EnsureCalculatedNormals()
+        {
+            if (normal2Data != null)
+                return;
+
+            normal2Data = new Vector3[vertexData.Length];
+            var normalCalculatedCount = new int[vertexData.Length];
+            for (int i = 0; i < indiceData.Length; i += 3)
+            {
+                Vector3 dir1 = vertexData[indiceData[i + 1]] - vertexData[indiceData[i]];
+                Vector3 dir2 = vertexData[indiceData[i + 2]] - vertexData[indiceData[i]];
+                Vector3 normal = Vector3.Cross(dir1, dir2);
+                normal.Normalize();
+                for (int j = 0; j < 3; j++)
+                {
+                    int vertexIndex = indiceData[i + j];
+                    normal2Data[vertexIndex] += normal;
+                    normalCalculatedCount[vertexIndex]++;
+                }
+            }
+            for (int i = 0; i < normal2Data.Length; i++)
+            {
+                if (normalCalculatedCount[i] == 0)
+                    normal2Data[i] = new Vector3(0, 1, 0);
+                else
+                    normal2Data[i] /= normalCalculatedCount[i];
+            }
+        }
+
         private static void CreateEBO(out int address, int[] data)
         {
             GL.GenBuffers(1, out address);
@@ -2621,17 +3449,36 @@ namespace AssetStudioGUI
             GL.DeleteVertexArray(vao);
             GL.GenVertexArrays(1, out vao);
             GL.BindVertexArray(vao);
-            CreateVBO(out var vboPositions, vertexData, attributeVertexPosition);
-            if (normalMode == 0)
+            CreateVBO(out var vboPositions, vertexData, attributeVertexPosition, textureAttributeVertexPosition);
+            if (normalMode == 0 && normalData != null)
             {
-                CreateVBO(out var vboNormals, normal2Data, attributeNormalDirection);
+                CreateVBO(out var vboNormals, normalData, attributeNormalDirection, textureAttributeNormalDirection);
             }
             else
             {
-                if (normalData != null)
-                    CreateVBO(out var vboNormals, normalData, attributeNormalDirection);
+                EnsureCalculatedNormals();
+                CreateVBO(out var vboNormals, normal2Data, attributeNormalDirection, textureAttributeNormalDirection);
             }
             CreateVBO(out var vboColors, colorData, attributeVertexColor);
+            CreateVBO(out var vboTextureColors, colorData, attributeTextureVertexColor);
+            if (uvData != null)
+            {
+                GL.GenBuffers(1, out int vboUVs);
+                GL.BindBuffer(BufferTarget.ArrayBuffer, vboUVs);
+                GL.BufferData(BufferTarget.ArrayBuffer, (IntPtr)(uvData.Length * Vector2.SizeInBytes), uvData, BufferUsageHint.StaticDraw);
+                GL.VertexAttribPointer(attributeVertexUV, 2, VertexAttribPointerType.Float, false, 0, 0);
+                GL.EnableVertexAttribArray(attributeVertexUV);
+            }
+            if (tangentData != null)
+                CreateVBO(out var vboTangents, tangentData, attributeVertexTangent);
+            if (lightmapUVData != null)
+            {
+                GL.GenBuffers(1, out int vboLightmapUVs);
+                GL.BindBuffer(BufferTarget.ArrayBuffer, vboLightmapUVs);
+                GL.BufferData(BufferTarget.ArrayBuffer, (IntPtr)(lightmapUVData.Length * Vector2.SizeInBytes), lightmapUVData, BufferUsageHint.StaticDraw);
+                GL.VertexAttribPointer(attributeVertexLightmapUV, 2, VertexAttribPointerType.Float, false, 0, 0);
+                GL.EnableVertexAttribArray(attributeVertexLightmapUV);
+            }
             CreateVBO(out var vboModelMatrix, modelMatrixData, uniformModelMatrix);
             CreateVBO(out var vboViewMatrix, viewMatrixData, uniformViewMatrix);
             CreateVBO(out var vboProjMatrix, projMatrixData, uniformProjMatrix);
@@ -2642,6 +3489,8 @@ namespace AssetStudioGUI
 
         private void ChangeGLSize(Size size)
         {
+            if (size.Width <= 0 || size.Height <= 0)
+                return;
             GL.Viewport(0, 0, size.Width, size.Height);
 
             if (size.Width <= size.Height)
@@ -2654,6 +3503,31 @@ namespace AssetStudioGUI
                 float k = 1.0f * size.Height / size.Width;
                 projMatrixData = Matrix4.CreateScale(k, 1, 1);
             }
+            FitModelToView();
+        }
+
+        private void FitModelToView()
+        {
+            if (vertexData == null || vertexData.Length == 0 || modelBaseScale <= 0)
+                return;
+
+            var baseModelMatrix = Matrix4.CreateTranslation(-modelCenter) * Matrix4.CreateScale(modelBaseScale);
+            float minX = float.MaxValue, minY = float.MaxValue;
+            float maxX = float.MinValue, maxY = float.MinValue;
+            foreach (var vertex in vertexData)
+            {
+                var transformed = Vector3.TransformPosition(Vector3.TransformPosition(vertex, baseModelMatrix), viewMatrixData);
+                minX = Math.Min(minX, transformed.X);
+                minY = Math.Min(minY, transformed.Y);
+                maxX = Math.Max(maxX, transformed.X);
+                maxY = Math.Max(maxY, transformed.Y);
+            }
+
+            float projectedHalfWidth = Math.Max(Math.Abs(minX), Math.Abs(maxX)) * Math.Abs(projMatrixData.M11);
+            float projectedHalfHeight = Math.Max(Math.Abs(minY), Math.Abs(maxY)) * Math.Abs(projMatrixData.M22);
+            float extent = Math.Max(projectedHalfWidth, projectedHalfHeight);
+            if (extent > 1e-5f)
+                modelMatrixData = Matrix4.CreateTranslation(-modelCenter) * Matrix4.CreateScale(modelBaseScale * 0.9f / extent);
         }
 
         private void glControl1_Load(object sender, EventArgs e)
@@ -2668,36 +3542,105 @@ namespace AssetStudioGUI
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
             GL.Enable(EnableCap.DepthTest);
             GL.DepthFunc(DepthFunction.Lequal);
+            GL.Enable(EnableCap.Blend);
+            GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
             GL.BindVertexArray(vao);
-            if (wireFrameMode == 0 || wireFrameMode == 2)
+            if (previewMode == PreviewMode.Wireframe)
             {
-                GL.UseProgram(shadeMode == 0 ? pgmID : pgmColorID);
-                GL.UniformMatrix4(uniformModelMatrix, false, ref modelMatrixData);
-                GL.UniformMatrix4(uniformViewMatrix, false, ref viewMatrixData);
-                GL.UniformMatrix4(uniformProjMatrix, false, ref projMatrixData);
-                GL.PolygonMode(MaterialFace.FrontAndBack, PolygonMode.Fill);
-                GL.DrawElements(BeginMode.Triangles, indiceData.Length, DrawElementsType.UnsignedInt, 0);
-            }
-            //Wireframe
-            if (wireFrameMode == 1 || wireFrameMode == 2)
-            {
-                GL.Enable(EnableCap.PolygonOffsetLine);
-                GL.PolygonOffset(-1, -1);
-                GL.UseProgram(pgmBlackID);
-                GL.UniformMatrix4(uniformModelMatrix, false, ref modelMatrixData);
-                GL.UniformMatrix4(uniformViewMatrix, false, ref viewMatrixData);
-                GL.UniformMatrix4(uniformProjMatrix, false, ref projMatrixData);
                 GL.PolygonMode(MaterialFace.FrontAndBack, PolygonMode.Line);
-                GL.DrawElements(BeginMode.Triangles, indiceData.Length, DrawElementsType.UnsignedInt, 0);
-                GL.Disable(EnableCap.PolygonOffsetLine);
+                GL.UseProgram(pgmBlackID);
+                SetPreviewMatrices(pgmBlackID);
+                GL.DrawElements(PrimitiveType.Triangles, indiceData.Length, DrawElementsType.UnsignedInt, IntPtr.Zero);
+            }
+            else if (previewMode == PreviewMode.Solid)
+            {
+                GL.PolygonMode(MaterialFace.FrontAndBack, PolygonMode.Fill);
+                GL.UseProgram(pgmSolidID);
+                SetPreviewMatrices(pgmSolidID);
+                foreach (var submesh in previewSubmeshes)
+                {
+                    GL.Uniform4(uniformSolidColor, submesh.BaseColorFactor.X, submesh.BaseColorFactor.Y, submesh.BaseColorFactor.Z, submesh.BaseColorFactor.W);
+                    GL.DrawElements(PrimitiveType.Triangles, submesh.IndexCount, DrawElementsType.UnsignedInt, (IntPtr)(submesh.FirstIndex * sizeof(int)));
+                }
+            }
+            else
+            {
+                GL.PolygonMode(MaterialFace.FrontAndBack, PolygonMode.Fill);
+                GL.UseProgram(pgmTextureID);
+                SetPreviewMatrices(pgmTextureID);
+                GL.Uniform1(uniformBaseColorTexture, 0);
+                GL.Uniform1(uniformMetallicTexture, 1);
+                GL.Uniform1(uniformSpecularTexture, 2);
+                GL.Uniform1(uniformNormalTexture, 3);
+                GL.Uniform1(uniformEmissionTexture, 4);
+                GL.Uniform1(uniformAmbientOcclusionTexture, 5);
+                GL.Uniform1(uniformLightmapTexture, 6);
+                GL.Uniform1(uniformPreviewMode, previewMode == PreviewMode.Material ? 1 : 2);
+                foreach (var submesh in previewSubmeshes)
+                {
+                    BindPreviewTexture(TextureUnit.Texture0, submesh.BaseColorTexture);
+                    BindPreviewTexture(TextureUnit.Texture1, submesh.MetallicTexture);
+                    BindPreviewTexture(TextureUnit.Texture2, submesh.SpecularTexture);
+                    BindPreviewTexture(TextureUnit.Texture3, submesh.NormalTexture);
+                    BindPreviewTexture(TextureUnit.Texture4, submesh.EmissionTexture);
+                    BindPreviewTexture(TextureUnit.Texture5, submesh.AmbientOcclusionTexture);
+                    BindPreviewTexture(TextureUnit.Texture6, submesh.LightmapTexture);
+                    GL.Uniform4(uniformBaseColorFactor, submesh.BaseColorFactor.X, submesh.BaseColorFactor.Y, submesh.BaseColorFactor.Z, submesh.BaseColorFactor.W);
+                    GL.Uniform4(uniformSpecularColor, submesh.SpecularColor.X, submesh.SpecularColor.Y, submesh.SpecularColor.Z, submesh.SpecularColor.W);
+                    GL.Uniform4(uniformEmissionColor, submesh.EmissionColor.X, submesh.EmissionColor.Y, submesh.EmissionColor.Z, submesh.EmissionColor.W);
+                    GL.Uniform1(uniformShininess, submesh.Shininess);
+                    GL.Uniform2(uniformBaseColorScale, submesh.BaseColorScale.X, submesh.BaseColorScale.Y);
+                    GL.Uniform2(uniformBaseColorOffset, submesh.BaseColorOffset.X, submesh.BaseColorOffset.Y);
+                    GL.Uniform2(uniformMetallicScale, submesh.MetallicScale.X, submesh.MetallicScale.Y);
+                    GL.Uniform2(uniformMetallicOffset, submesh.MetallicOffset.X, submesh.MetallicOffset.Y);
+                    GL.Uniform2(uniformSpecularScale, submesh.SpecularScale.X, submesh.SpecularScale.Y);
+                    GL.Uniform2(uniformSpecularOffset, submesh.SpecularOffset.X, submesh.SpecularOffset.Y);
+                    GL.Uniform2(uniformNormalScale, submesh.NormalScale.X, submesh.NormalScale.Y);
+                    GL.Uniform2(uniformNormalOffset, submesh.NormalOffset.X, submesh.NormalOffset.Y);
+                    GL.Uniform2(uniformEmissionScale, submesh.EmissionScale.X, submesh.EmissionScale.Y);
+                    GL.Uniform2(uniformEmissionOffset, submesh.EmissionOffset.X, submesh.EmissionOffset.Y);
+                    GL.Uniform2(uniformAmbientOcclusionScale, submesh.AmbientOcclusionScale.X, submesh.AmbientOcclusionScale.Y);
+                    GL.Uniform2(uniformAmbientOcclusionOffset, submesh.AmbientOcclusionOffset.X, submesh.AmbientOcclusionOffset.Y);
+                    GL.Uniform1(uniformNormalStrength, submesh.NormalStrength);
+                    GL.Uniform1(uniformOcclusionStrength, submesh.OcclusionStrength);
+                    GL.Uniform1(uniformHasAlphaTest, submesh.HasAlphaTest ? 1 : 0);
+                    GL.Uniform1(uniformAlphaCutoff, submesh.AlphaCutoff);
+                    GL.Uniform1(uniformHasLightmap, submesh.LightmapTexture == 0 ? 0 : 1);
+                    GL.Uniform2(uniformLightmapScale, submesh.LightmapScale.X, submesh.LightmapScale.Y);
+                    GL.Uniform2(uniformLightmapOffset, submesh.LightmapOffset.X, submesh.LightmapOffset.Y);
+                    GL.Uniform1(uniformHasBaseColorTexture, submesh.BaseColorTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformHasMetallicTexture, submesh.MetallicTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformHasSpecularTexture, submesh.SpecularTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformHasNormalTexture, submesh.NormalTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformHasEmissionTexture, submesh.EmissionTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformHasAmbientOcclusionTexture, submesh.AmbientOcclusionTexture == 0 ? 0 : 1);
+                    GL.Uniform1(uniformMetallic, submesh.Metallic);
+                    GL.Uniform1(uniformSmoothness, submesh.Smoothness);
+                    GL.DrawElements(PrimitiveType.Triangles, submesh.IndexCount, DrawElementsType.UnsignedInt, (IntPtr)(submesh.FirstIndex * sizeof(int)));
+                }
             }
             GL.BindVertexArray(0);
             GL.Flush();
             glControl1.SwapBuffers();
         }
 
+        private static void BindPreviewTexture(TextureUnit unit, int texture)
+        {
+            GL.ActiveTexture(unit);
+            GL.BindTexture(TextureTarget.Texture2D, texture);
+        }
+
+        private void SetPreviewMatrices(int program)
+        {
+            GL.UniformMatrix4(GL.GetUniformLocation(program, "modelMatrix"), false, ref modelMatrixData);
+            GL.UniformMatrix4(GL.GetUniformLocation(program, "viewMatrix"), false, ref viewMatrixData);
+            GL.UniformMatrix4(GL.GetUniformLocation(program, "projMatrix"), false, ref projMatrixData);
+        }
+
         private void tabControl2_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (previewTextureReferencesButton != null)
+                previewTextureReferencesButton.Visible = tabControl2.SelectedIndex == 0 && previewMeshSplit.Visible;
             if (tabControl2.SelectedIndex == 1 && lastSelectedItem != null)
             {
                 dumpTextBox.Text = DumpAsset(lastSelectedItem.Asset);

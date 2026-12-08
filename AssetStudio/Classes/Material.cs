@@ -63,6 +63,9 @@ namespace AssetStudio
     public sealed class Material : NamedObject
     {
         public PPtr<Shader> m_Shader;
+        public string[] m_ShaderKeywords = System.Array.Empty<string>();
+        public string[] m_ValidKeywords = System.Array.Empty<string>();
+        public string[] m_InvalidKeywords = System.Array.Empty<string>();
         public UnityPropertySheet m_SavedProperties;
 
         public Material(ObjectReader reader) : base(reader)
@@ -71,17 +74,20 @@ namespace AssetStudio
 
             if (version[0] == 4 && version[1] >= 1) //4.x
             {
-                var m_ShaderKeywords = reader.ReadStringArray();
+                m_ShaderKeywords = reader.ReadStringArray();
             }
 
             if (version[0] > 2021 || (version[0] == 2021 && version[1] >= 3)) //2021.3 and up
             {
-                var m_ValidKeywords = reader.ReadStringArray();
-                var m_InvalidKeywords = reader.ReadStringArray();
+                m_ValidKeywords = reader.ReadStringArray();
+                m_InvalidKeywords = reader.ReadStringArray();
             }
             else if (version[0] >= 5) //5.0 ~ 2021.2
             {
-                var m_ShaderKeywords = reader.ReadAlignedString();
+                var keywords = reader.ReadAlignedString();
+                m_ShaderKeywords = string.IsNullOrWhiteSpace(keywords)
+                    ? System.Array.Empty<string>()
+                    : keywords.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
             }
 
             if (version[0] >= 5) //5.0 and up

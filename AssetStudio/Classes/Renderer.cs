@@ -22,6 +22,8 @@ namespace AssetStudio
         public PPtr<Material>[] m_Materials;
         public StaticBatchInfo m_StaticBatchInfo;
         public uint[] m_SubsetIndices;
+        public uint m_LightmapIndex;
+        public Vector4 m_LightmapTilingOffset;
 
         protected Renderer(ObjectReader reader) : base(reader)
         {
@@ -30,7 +32,7 @@ namespace AssetStudio
                 var m_Enabled = reader.ReadBoolean();
                 var m_CastShadows = reader.ReadBoolean();
                 var m_ReceiveShadows = reader.ReadBoolean();
-                var m_LightmapIndex = reader.ReadByte();
+                m_LightmapIndex = reader.ReadByte();
             }
             else //5.0 and up
             {
@@ -79,13 +81,13 @@ namespace AssetStudio
                     var m_RendererPriority = reader.ReadInt32();
                 }
 
-                var m_LightmapIndex = reader.ReadUInt16();
+                m_LightmapIndex = reader.ReadUInt16();
                 var m_LightmapIndexDynamic = reader.ReadUInt16();
             }
 
             if (version[0] >= 3) //3.0 and up
             {
-                var m_LightmapTilingOffset = reader.ReadVector4();
+                m_LightmapTilingOffset = reader.ReadVector4();
             }
 
             if (version[0] >= 5) //5.0 and up
@@ -102,7 +104,7 @@ namespace AssetStudio
 
             if (version[0] < 3) //3.0 down
             {
-                var m_LightmapTilingOffset = reader.ReadVector4();
+                m_LightmapTilingOffset = reader.ReadVector4();
             }
             else //3.0 and up
             {
