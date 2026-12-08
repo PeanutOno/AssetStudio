@@ -10,6 +10,7 @@ namespace AssetStudio.FbxInterop
     {
 
         private IntPtr _pContext;
+        private string _textureOutputDirectory;
         private readonly Dictionary<ImportedFrame, IntPtr> _frameToNode;
         private readonly List<KeyValuePair<string, IntPtr>> _createdMaterials;
         private readonly Dictionary<string, IntPtr> _createdTextures;
@@ -62,6 +63,8 @@ namespace AssetStudio.FbxInterop
         internal void Initialize(string fileName, float scaleFactor, int versionIndex, bool isAscii, bool is60Fps)
         {
             EnsureNotDisposed();
+
+            _textureOutputDirectory = Path.GetDirectoryName(Path.GetFullPath(fileName));
 
             var b = AsFbxInitializeContext(_pContext, fileName, scaleFactor, versionIndex, isAscii, is60Fps, out var errorMessage);
 
@@ -207,7 +210,7 @@ namespace AssetStudio.FbxInterop
 
             _createdTextures.Add(texture.Name, pTex);
 
-            var file = new FileInfo(texture.Name);
+            var file = new FileInfo(Path.Combine(_textureOutputDirectory, texture.Name));
 
             using (var writer = new BinaryWriter(file.Create()))
             {
