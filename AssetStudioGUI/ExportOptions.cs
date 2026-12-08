@@ -15,6 +15,9 @@ namespace AssetStudioGUI
                 radio.Tag = (ImageFormat)Enum.Parse(typeof(ImageFormat), radio.Text, true);
             }
             Localization.Apply(this);
+            // ToolTip 组件的文本不随控件翻译，需单独处理
+            exportUvsTooltip.SetToolTip(exportAllUvsAsDiffuseMaps,
+                Localization.Text("Unchecked: UV1 exported as normal map. Check this if your export is missing a UV map."));
             for (var i = 0; i < assetGroupOptions.Items.Count; i++)
             {
                 assetGroupOptions.Items[i] = Localization.Text((string)assetGroupOptions.Items[i]);
