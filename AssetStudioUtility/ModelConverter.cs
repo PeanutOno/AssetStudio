@@ -13,6 +13,7 @@ namespace AssetStudio
         public List<ImportedTexture> TextureList { get; protected set; } = new List<ImportedTexture>();
         public List<ImportedKeyframedAnimation> AnimationList { get; protected set; } = new List<ImportedKeyframedAnimation>();
         public List<ImportedMorph> MorphList { get; protected set; } = new List<ImportedMorph>();
+        public List<ImportedLight> LightList { get; } = new List<ImportedLight>();
 
         private ImageFormat imageFormat;
         private Avatar avatar;
@@ -46,6 +47,7 @@ namespace AssetStudio
                 }
             }
             ConvertAnimations();
+            ConvertLights();
         }
 
         public ModelConverter(string rootName, List<GameObject> m_GameObjects, ImageFormat imageFormat, AnimationClip[] animationList = null)
@@ -76,6 +78,7 @@ namespace AssetStudio
                 }
             }
             ConvertAnimations();
+            ConvertLights();
         }
 
         public ModelConverter(Animator m_Animator, ImageFormat imageFormat, AnimationClip[] animationList = null)
@@ -94,6 +97,42 @@ namespace AssetStudio
                 }
             }
             ConvertAnimations();
+            ConvertLights();
+        }
+
+        private void ConvertLights()
+        {
+            foreach (var file in transformDictionary.Keys.Select(transform => transform.assetsFile).Distinct())
+            {
+                foreach (var asset in file.Objects.Where(asset => asset.type == ClassIDType.Light))
+                {
+                    var data = asset.ToType();
+                    if (data == null || Convert.ToInt32(data["m_Enabled"]) == 0)
+                        continue;
+                    int type = Convert.ToInt32(data["m_Type"]);
+                    if (type < 0 || type > 2)
+                        continue;
+                    var gameObjectPointer = data["m_GameObject"] as System.Collections.IDictionary;
+                    if (gameObjectPointer == null
+                        || !file.ObjectsDic.TryGetValue(Convert.ToInt64(gameObjectPointer["m_PathID"]), out var gameObjectObject)
+                        || gameObjectObject is not GameObject gameObject
+                        || gameObject.m_Transform == null
+                        || !transformDictionary.ContainsKey(gameObject.m_Transform))
+                        continue;
+                    var color = data["m_Color"] as System.Collections.IDictionary;
+                    LightList.Add(new ImportedLight
+                    {
+                        FramePath = GetTransformPath(gameObject.m_Transform),
+                        Name = gameObject.m_Name,
+                        Type = type,
+                        Color = new Vector3(Convert.ToSingle(color["r"]), Convert.ToSingle(color["g"]), Convert.ToSingle(color["b"])),
+                        Intensity = Convert.ToSingle(data["m_Intensity"]),
+                        Range = data.Contains("m_Range") ? Convert.ToSingle(data["m_Range"]) : 0f,
+                        SpotAngle = data.Contains("m_SpotAngle") ? Convert.ToSingle(data["m_SpotAngle"]) : 0f,
+                        InnerSpotAngle = data.Contains("m_InnerSpotAngle") ? Convert.ToSingle(data["m_InnerSpotAngle"]) : 0f
+                    });
+                }
+            }
         }
 
         private void InitWithAnimator(Animator m_Animator)

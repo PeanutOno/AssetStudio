@@ -12,6 +12,19 @@ namespace AssetStudio
         List<ImportedTexture> TextureList { get; }
         List<ImportedKeyframedAnimation> AnimationList { get; }
         List<ImportedMorph> MorphList { get; }
+        List<ImportedLight> LightList { get; }
+    }
+
+    public class ImportedLight
+    {
+        public string FramePath { get; set; }
+        public string Name { get; set; }
+        public int Type { get; set; }
+        public Vector3 Color { get; set; }
+        public float Intensity { get; set; }
+        public float Range { get; set; }
+        public float SpotAngle { get; set; }
+        public float InnerSpotAngle { get; set; }
     }
 
     public class ImportedFrame

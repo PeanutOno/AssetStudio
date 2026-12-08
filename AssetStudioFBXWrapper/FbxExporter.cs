@@ -83,6 +83,7 @@ namespace AssetStudio.FbxInterop
             var meshFrames = new List<ImportedFrame>();
 
             ExportRootFrame(meshFrames);
+            _context.ExportLights(_imported.LightList, _imported.RootFrame);
 
             if (_imported.MeshList != null)
             {
@@ -187,6 +188,16 @@ namespace AssetStudio.FbxInterop
             var exportFrames = new HashSet<string>();
 
             SearchHierarchy(_imported.RootFrame, _imported.MeshList, exportFrames);
+
+            foreach (var light in _imported.LightList)
+            {
+                var frame = _imported.RootFrame.FindFrameByPath(light.FramePath);
+                while (frame != null)
+                {
+                    exportFrames.Add(frame.Path);
+                    frame = frame.Parent;
+                }
+            }
 
             return exportFrames;
         }

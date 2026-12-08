@@ -128,6 +128,16 @@ namespace AssetStudio.FbxInterop
             }
         }
 
+        internal void ExportLights(List<ImportedLight> lights, ImportedFrame rootFrame)
+        {
+            foreach (var light in lights)
+            {
+                var frame = rootFrame.FindFrameByPath(light.FramePath);
+                if (frame != null && _frameToNode.TryGetValue(frame, out var node))
+                    AsFbxExportLight(_pContext, node, light.Name, light.Type, light.Color, light.Intensity, light.Range, light.SpotAngle, light.InnerSpotAngle);
+            }
+        }
+
         internal void SetJointsNode(ImportedFrame rootFrame, HashSet<string> bonePaths, bool castToBone, float boneSize)
         {
             var frameStack = new Stack<ImportedFrame>();

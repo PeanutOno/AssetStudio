@@ -242,6 +242,38 @@ AS_API(FbxNode*) AsFbxExportSingleFrame(AsFbxContext* pContext, FbxNode* pParent
 	return pFrameNode;
 }
 
+AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, const char* pName, int32_t type, float colorR, float colorG, float colorB, float intensity, float range, float spotAngle, float innerSpotAngle)
+{
+	if (pContext == nullptr || pContext->pScene == nullptr || pParentNode == nullptr)
+	{
+		return;
+	}
+
+	auto pLight = FbxLight::Create(pContext->pScene, pName);
+	pLight->LightType.Set(type == 1 ? FbxLight::eDirectional : type == 0 ? FbxLight::eSpot : FbxLight::ePoint);
+	pLight->Color.Set(FbxDouble3(colorR, colorG, colorB));
+	pLight->Intensity.Set(FbxDouble(intensity * 100.0f));
+	if (type != 1)
+	{
+		pLight->DecayType.Set(FbxLight::eQuadratic);
+		pLight->DecayStart.Set(FbxDouble(0.0));
+		pLight->EnableFarAttenuation.Set(true);
+		pLight->FarAttenuationEnd.Set(FbxDouble(range));
+	}
+	if (type == 0)
+	{
+		pLight->OuterAngle.Set(FbxDouble(spotAngle));
+		pLight->InnerAngle.Set(FbxDouble(innerSpotAngle));
+	}
+	auto pLightNode = FbxNode::Create(pContext->pScene, pName);
+	pLightNode->SetNodeAttribute(pLight);
+	if (type != 2)
+	{
+		pLightNode->LclRotation.Set(FbxDouble3(-90.0, 0.0, 0.0));
+	}
+	pParentNode->AddChild(pLightNode);
+}
+
 AS_API(void) AsFbxSetJointsNode_CastToBone(AsFbxContext* pContext, FbxNode* pNode, float boneSize)
 {
 	if (pContext == nullptr || pContext->pScene == nullptr)

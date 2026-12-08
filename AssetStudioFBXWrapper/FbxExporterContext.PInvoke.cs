@@ -94,6 +94,17 @@ namespace AssetStudio.FbxInterop
         [DllImport(FbxDll.DllName, CallingConvention = CallingConvention.Winapi)]
         private static extern IntPtr AsFbxExportSingleFrame(IntPtr context, IntPtr parentNode, IntPtr strFramePath, IntPtr strFrameName, float localPositionX, float localPositionY, float localPositionZ, float localRotationX, float localRotationY, float localRotationZ, float localScaleX, float localScaleY, float localScaleZ);
 
+        private static void AsFbxExportLight(IntPtr context, IntPtr parentNode, string name, int type, in Vector3 color, float intensity, float range, float spotAngle, float innerSpotAngle)
+        {
+            using (var nameUtf8 = new Utf8StringHandle(name))
+            {
+                AsFbxExportLight(context, parentNode, nameUtf8.DangerousGetHandle(), type, color.X, color.Y, color.Z, intensity, range, spotAngle, innerSpotAngle);
+            }
+        }
+
+        [DllImport(FbxDll.DllName, CallingConvention = CallingConvention.Winapi)]
+        private static extern void AsFbxExportLight(IntPtr context, IntPtr parentNode, IntPtr name, int type, float colorR, float colorG, float colorB, float intensity, float range, float spotAngle, float innerSpotAngle);
+
         [DllImport(FbxDll.DllName, CallingConvention = CallingConvention.Winapi)]
         private static extern void AsFbxSetJointsNode_CastToBone(IntPtr context, IntPtr node, float boneSize);
 
