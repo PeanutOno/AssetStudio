@@ -19,7 +19,7 @@ namespace AssetStudio
                 using (var blobReader = new BinaryReader(new MemoryStream(decompressedBytes)))
                 {
                     var program = new ShaderProgram(blobReader, shader.version);
-                    program.Read(blobReader, 0);
+                    program.Read(decompressedBytes, 0);
                     return header + program.Export(Encoding.UTF8.GetString(shader.m_Script));
                 }
             }
@@ -36,27 +36,55 @@ namespace AssetStudio
         {
             var length = shader.platforms.Length;
             var shaderPrograms = new ShaderProgram[length];
-            for (var i = 0; i < length; i++)
+            // Unity 2021.3.10+ 起子程序改由 m_PlayerSubPrograms 记录，序列化的 m_SubPrograms 为空，
+            // 此时程序 blob 里还混有参数 blob，无需也无法按旧格式解析。仅在确有子程序需要导出时
+            // 才解析 blob，避免无谓开销，也避免把参数 blob 当作子程序解析而抛异常。
+            if (HasSubPrograms(shader.m_ParsedForm))
             {
-                for (var j = 0; j < shader.offsets[i].Length; j++)
+                for (var i = 0; i < length; i++)
                 {
-                    var offset = shader.offsets[i][j];
-                    var compressedLength = shader.compressedLengths[i][j];
-                    var decompressedLength = shader.decompressedLengths[i][j];
-                    var decompressedBytes = new byte[decompressedLength];
-                    LZ4Codec.Decode(shader.compressedBlob, (int)offset, (int)compressedLength, decompressedBytes, 0, (int)decompressedLength);
-                    using (var blobReader = new BinaryReader(new MemoryStream(decompressedBytes)))
+                    for (var j = 0; j < shader.offsets[i].Length; j++)
                     {
-                        if (j == 0)
+                        var offset = shader.offsets[i][j];
+                        var compressedLength = shader.compressedLengths[i][j];
+                        var decompressedLength = shader.decompressedLengths[i][j];
+                        var decompressedBytes = new byte[decompressedLength];
+                        LZ4Codec.Decode(shader.compressedBlob, (int)offset, (int)compressedLength, decompressedBytes, 0, (int)decompressedLength);
+                        using (var blobReader = new BinaryReader(new MemoryStream(decompressedBytes)))
                         {
-                            shaderPrograms[i] = new ShaderProgram(blobReader, shader.version);
+                            if (j == 0)
+                            {
+                                shaderPrograms[i] = new ShaderProgram(blobReader, shader.version);
+                            }
+                            shaderPrograms[i].Read(decompressedBytes, j);
                         }
-                        shaderPrograms[i].Read(blobReader, j);
                     }
                 }
             }
 
             return ConvertSerializedShader(shader.m_ParsedForm, shader.platforms, shaderPrograms);
+        }
+
+        private static bool HasSubPrograms(SerializedShader shader)
+        {
+            foreach (var subShader in shader.m_SubShaders)
+            {
+                foreach (var pass in subShader.m_Passes)
+                {
+                    if (HasPrograms(pass.progVertex) || HasPrograms(pass.progFragment) ||
+                        HasPrograms(pass.progGeometry) || HasPrograms(pass.progHull) ||
+                        HasPrograms(pass.progDomain) || HasPrograms(pass.progRayTracing))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool HasPrograms(SerializedProgram program)
+        {
+            return program?.m_SubPrograms != null && program.m_SubPrograms.Length > 0;
         }
 
         private static string ConvertSerializedShader(SerializedShader m_ParsedForm, ShaderCompilerPlatform[] platforms, ShaderProgram[] shaderPrograms)
@@ -209,7 +237,11 @@ namespace AssetStudio
                                     sb.Append($"hw_tier{subProgram.m_ShaderHardwareTier:00} ");
                                 }
                                 sb.Append("\" {\n");
-                                sb.Append(shaderPrograms[i].m_SubPrograms[subProgram.m_BlobIndex].Export());
+                                var blobIndex = subProgram.m_BlobIndex;
+                                var blob = blobIndex >= 0 && blobIndex < shaderPrograms[i].m_SubPrograms.Length
+                                    ? shaderPrograms[i].m_SubPrograms[blobIndex]
+                                    : null;
+                                sb.Append(blob != null ? blob.Export() : "// subprogram unavailable");
                                 sb.Append("\n}\n");
                             }
                             break;
@@ -898,15 +930,36 @@ namespace AssetStudio
             m_SubPrograms = new ShaderSubProgram[subProgramsCapacity];
         }
 
-        public void Read(BinaryReader reader, int segment)
+        public void Read(byte[] data, int segment)
         {
             for (int i = 0; i < entries.Length; i++)
             {
                 var entry = entries[i];
-                if (entry.Segment == segment)
+                if (entry.Segment != segment)
                 {
-                    reader.BaseStream.Position = entry.Offset;
-                    m_SubPrograms[i] = new ShaderSubProgram(reader);
+                    continue;
+                }
+
+                // 按条目自身的 Offset/Length 做有界解析。Unity 2021.3.10+ 的程序 blob 里
+                // 还混有参数 blob（由 m_ParameterBlobIndices 指向），它们不是 ShaderSubProgram，
+                // 越界或格式不符时直接跳过，避免整个预览抛异常。
+                if (entry.Offset < 0 || entry.Length < 0 || (long)entry.Offset + entry.Length > data.Length)
+                {
+                    m_SubPrograms[i] = null;
+                    continue;
+                }
+
+                try
+                {
+                    using (var stream = new MemoryStream(data, entry.Offset, entry.Length))
+                    using (var blobReader = new BinaryReader(stream))
+                    {
+                        m_SubPrograms[i] = new ShaderSubProgram(blobReader);
+                    }
+                }
+                catch
+                {
+                    m_SubPrograms[i] = null;
                 }
             }
         }
@@ -916,6 +969,10 @@ namespace AssetStudio
             var evaluator = new MatchEvaluator(match =>
             {
                 var index = int.Parse(match.Groups[1].Value);
+                if (index < 0 || index >= m_SubPrograms.Length || m_SubPrograms[index] == null)
+                {
+                    return "// subprogram unavailable";
+                }
                 return m_SubPrograms[index].Export();
             });
             shader = Regex.Replace(shader, "GpuProgramIndex (.+)", evaluator);
