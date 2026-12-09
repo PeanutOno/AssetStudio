@@ -731,21 +731,59 @@ namespace AssetStudio
             if (combine)
             {
                 meshR.m_GameObject.TryGet(out var m_GameObject);
-                var frame = RootFrame.FindChild(m_GameObject.m_Name);
-                if (frame != null)
+                if (meshR.m_StaticBatchInfo?.subMeshCount > 0)
                 {
-                    frame.LocalPosition = RootFrame.LocalPosition;
-                    frame.LocalRotation = RootFrame.LocalRotation;
-                    while (frame.Parent != null)
+                    if (transformDictionary.TryGetValue(m_GameObject.m_Transform, out var batchFrame))
                     {
-                        frame = frame.Parent;
+                        // 静态合批的顶点已烘焙到世界空间，抵消父级变换，避免网格被再次摆放
+                        CancelParentTransforms(batchFrame);
+                    }
+                }
+                else
+                {
+                    var frame = RootFrame.FindChild(m_GameObject.m_Name);
+                    if (frame != null)
+                    {
                         frame.LocalPosition = RootFrame.LocalPosition;
                         frame.LocalRotation = RootFrame.LocalRotation;
+                        while (frame.Parent != null)
+                        {
+                            frame = frame.Parent;
+                            frame.LocalPosition = RootFrame.LocalPosition;
+                            frame.LocalRotation = RootFrame.LocalRotation;
+                        }
                     }
                 }
             }
 
             MeshList.Add(iMesh);
+        }
+
+        private static void CancelParentTransforms(ImportedFrame frame)
+        {
+            var parents = new List<ImportedFrame>();
+            for (var parent = frame.Parent; parent != null; parent = parent.Parent)
+                parents.Add(parent);
+            parents.Reverse();
+
+            var position = Vector3.Zero;
+            var rotation = new Quaternion(0, 0, 0, 1);
+            var scale = Vector3.One;
+            foreach (var parent in parents)
+            {
+                position += Rotate(rotation, Multiply(scale, parent.LocalPosition));
+                rotation = Multiply(rotation, Fbx.EulerToQuaternion(parent.LocalRotation));
+                scale = Multiply(scale, parent.LocalScale);
+            }
+
+            var inverseRotation = new Quaternion(-rotation.X, -rotation.Y, -rotation.Z, rotation.W);
+            var inverseScale = new Vector3(
+                scale.X == 0 ? 0 : 1 / scale.X,
+                scale.Y == 0 ? 0 : 1 / scale.Y,
+                scale.Z == 0 ? 0 : 1 / scale.Z);
+            frame.LocalPosition = -Multiply(inverseScale, Rotate(inverseRotation, position));
+            frame.LocalRotation = Fbx.QuaternionToEuler(inverseRotation);
+            frame.LocalScale = inverseScale;
         }
 
         private static Mesh GetMesh(Renderer meshR)
