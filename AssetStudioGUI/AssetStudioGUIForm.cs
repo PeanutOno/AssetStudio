@@ -414,7 +414,7 @@ namespace AssetStudioGUI
                 Appearance = Appearance.Button,
                 AutoSize = true,
                 Checked = false,
-                Text = Localization.Text("Texture References"),
+                Text = Localization.Text("References"),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Visible = false
             };
@@ -449,6 +449,7 @@ namespace AssetStudioGUI
             };
             previewTextureReferences.Columns.Add(Localization.Text("Mesh Part"), 75);
             previewTextureReferences.Columns.Add(Localization.Text("Material Slot"), 105);
+            previewTextureReferences.Columns.Add(Localization.Text("Shader"), 130);
             previewTextureReferences.Columns.Add(Localization.Text("Shader Property"), 115);
             previewTextureReferences.Columns.Add(Localization.Text("Texture"), 140);
             previewTextureReferences.Columns.Add(Localization.Text("Material Channel"), 110);
@@ -1808,6 +1809,7 @@ namespace AssetStudioGUI
                 {
                     var row = new ListViewItem(rowData.Index);
                     row.SubItems.Add(rowData.MaterialName);
+                    row.SubItems.Add(rowData.ShaderName);
                     row.SubItems.Add(rowData.PropertyName);
                     row.SubItems.Add(rowData.TextureName);
                     row.SubItems.Add(rowData.KindName);
@@ -2134,6 +2136,7 @@ namespace AssetStudioGUI
         {
             public string Index { get; }
             public string MaterialName { get; }
+            public string ShaderName { get; }
             public string PropertyName { get; }
             public string TextureName { get; }
             public string KindName { get; }
@@ -2141,10 +2144,11 @@ namespace AssetStudioGUI
             public string Status { get; }
             public PreviewTextureReference Reference { get; }
 
-            public PreviewTextureReferenceRow(string index, string materialName, string propertyName, string textureName, string kindName, string resolution, string status, PreviewTextureReference reference)
+            public PreviewTextureReferenceRow(string index, string materialName, string shaderName, string propertyName, string textureName, string kindName, string resolution, string status, PreviewTextureReference reference)
             {
                 Index = index;
                 MaterialName = materialName;
+                ShaderName = shaderName;
                 PropertyName = propertyName;
                 TextureName = textureName;
                 KindName = kindName;
@@ -2276,6 +2280,7 @@ namespace AssetStudioGUI
             }
 
             var materialBySubmesh = new Dictionary<int, Material>();
+            var materialReferenceBySubmesh = new Dictionary<int, PPtr<Material>>();
             var rendererBySubmesh = new Dictionary<int, Renderer>();
             var lightmaps = assetsManager.assetsFileList.SelectMany(file => file.Objects).OfType<Texture2D>()
                 .Where(texture => texture.m_Name.StartsWith("Lightmap-", StringComparison.Ordinal)
@@ -2292,33 +2297,31 @@ namespace AssetStudioGUI
                     for (int i = 0; i < renderer.m_StaticBatchInfo.subMeshCount && i < renderer.m_Materials.Length; i++)
                     {
                         int submeshIndex = renderer.m_StaticBatchInfo.firstSubMesh + i;
+                        materialReferenceBySubmesh[submeshIndex] = renderer.m_Materials[i];
                         if (renderer.m_Materials[i].TryGet(out Material material))
-                        {
                             materialBySubmesh[submeshIndex] = material;
-                            rendererBySubmesh[submeshIndex] = renderer;
-                        }
+                        rendererBySubmesh[submeshIndex] = renderer;
                     }
                 }
                 else if (renderer.m_SubsetIndices?.Length > 0)
                 {
                     for (int i = 0; i < renderer.m_SubsetIndices.Length && i < renderer.m_Materials.Length; i++)
                     {
+                        int submeshIndex = (int)renderer.m_SubsetIndices[i];
+                        materialReferenceBySubmesh[submeshIndex] = renderer.m_Materials[i];
                         if (renderer.m_Materials[i].TryGet(out Material material))
-                        {
-                            materialBySubmesh[(int)renderer.m_SubsetIndices[i]] = material;
-                            rendererBySubmesh[(int)renderer.m_SubsetIndices[i]] = renderer;
-                        }
+                            materialBySubmesh[submeshIndex] = material;
+                        rendererBySubmesh[submeshIndex] = renderer;
                     }
                 }
                 else
                 {
                     for (int i = 0; i < mesh.m_SubMeshes.Length && i < renderer.m_Materials.Length; i++)
                     {
+                        materialReferenceBySubmesh[i] = renderer.m_Materials[i];
                         if (renderer.m_Materials[i].TryGet(out Material material))
-                        {
                             materialBySubmesh[i] = material;
-                            rendererBySubmesh[i] = renderer;
-                        }
+                        rendererBySubmesh[i] = renderer;
                     }
                 }
             }
@@ -2358,6 +2361,11 @@ namespace AssetStudioGUI
                         }
                     }
                     material.m_Shader.TryGet(out Shader shader);
+                    string shaderName = shader != null
+                        ? (shader.m_ParsedForm?.m_Name ?? shader.m_Name)
+                        : material.m_Shader.m_PathID == 0
+                            ? Localization.Text("None")
+                            : Localization.Text("Missing Shader");
                     var shaderProperties = shader?.m_ParsedForm?.m_PropInfo?.m_Props?
                         .Where(property => !string.IsNullOrEmpty(property.m_Name))
                         .GroupBy(property => property.m_Name, StringComparer.Ordinal)
@@ -2401,6 +2409,7 @@ namespace AssetStudioGUI
                             previewSubmesh.OcclusionStrength = value.Value;
                     }
 
+                    int rowsBefore = textureReferences.Count;
                     foreach (var texEnv in material.m_SavedProperties.m_TexEnvs)
                     {
                         Texture referencedTexture = null;
@@ -2427,8 +2436,11 @@ namespace AssetStudioGUI
                             ? referencedTexture.m_Name
                             : texEnv.Value.m_Texture.m_PathID == 0
                                 ? Localization.Text("None")
-                                : $"{Localization.Text("Missing")} (PathID {texEnv.Value.m_Texture.m_PathID})";
-                        string status = !hasTexture ? Localization.Text("Missing")
+                                : Localization.Text("Missing Texture");
+                        string status = !hasTexture
+                            ? texEnv.Value.m_Texture.m_PathID == 0
+                                ? Localization.Text("None")
+                                : Localization.Text("Missing Texture")
                             : texture == null ? Localization.Text("Unsupported texture")
                             : textureKind == PreviewTextureKind.Unsupported ? Localization.Text("Not previewed")
                             : uvs == null ? Localization.Text("No UV")
@@ -2488,10 +2500,27 @@ namespace AssetStudioGUI
                             ShouldPreview = assigned && uvs != null
                         };
                         textureReferences.Add(new PreviewTextureReferenceRow(
-                            (i + 1).ToString(CultureInfo.InvariantCulture), material.m_Name, texEnv.Key,
+                            (i + 1).ToString(CultureInfo.InvariantCulture), material.m_Name, shaderName, texEnv.Key,
                             textureName, kindName,
                             texture != null ? $"{texture.m_Width}×{texture.m_Height}" : "—", status, reference));
                     }
+                    if (textureReferences.Count == rowsBefore)
+                    {
+                        // 材质没有任何贴图引用时，也补一行展示其 shader，确保「用了哪个 shader」可见
+                        textureReferences.Add(new PreviewTextureReferenceRow(
+                            (i + 1).ToString(CultureInfo.InvariantCulture), material.m_Name, shaderName,
+                            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, null));
+                    }
+                }
+                else if (materialReferenceBySubmesh.TryGetValue(i, out var materialReference))
+                {
+                    string missingMaterial = materialReference.m_PathID == 0
+                        ? Localization.Text("None")
+                        : Localization.Text("Missing Material");
+                    textureReferences.Add(new PreviewTextureReferenceRow(
+                        (i + 1).ToString(CultureInfo.InvariantCulture), missingMaterial, string.Empty,
+                        string.Empty, string.Empty, string.Empty, string.Empty,
+                        materialReference.m_PathID == 0 ? Localization.Text("None") : Localization.Text("Missing Material"), null));
                 }
 
                 submeshes.Add(previewSubmesh);
