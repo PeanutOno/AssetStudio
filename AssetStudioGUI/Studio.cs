@@ -686,7 +686,7 @@ namespace AssetStudioGUI
                     StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
                     try
                     {
-                        ExportGameObject(j.gameObject, targetPath, filterEmptyNodes: false, includeParentHierarchy: !Properties.Settings.Default.exportSelectedNodeAsRoot);
+                        ExportGameObject(j.gameObject, targetPath, filterEmptyNodes: false);
                     }
                     catch (Exception ex)
                     {
@@ -887,7 +887,7 @@ namespace AssetStudioGUI
                         StatusStripUpdate(Localization.Format("Exporting {0}", gameObject.m_Name));
                         try
                         {
-                            ExportGameObject(gameObject, exportPath, animationList, includeParentHierarchy: !Properties.Settings.Default.exportSelectedNodeAsRoot);
+                            ExportGameObject(gameObject, exportPath, animationList);
                             StatusStripUpdate(Localization.Format("Finished exporting {0}", gameObject.m_Name));
                         }
                         catch (Exception ex)

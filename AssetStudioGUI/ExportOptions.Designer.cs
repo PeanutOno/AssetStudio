@@ -391,7 +391,7 @@
             this.exportSelectedNodeAsRoot.Name = "exportSelectedNodeAsRoot";
             this.exportSelectedNodeAsRoot.Size = new System.Drawing.Size(204, 16);
             this.exportSelectedNodeAsRoot.TabIndex = 24;
-            this.exportSelectedNodeAsRoot.Text = "Export selected node as root";
+            this.exportSelectedNodeAsRoot.Text = "Export selected node as root (applies to Model-Only Split)";
             this.exportSelectedNodeAsRoot.UseVisualStyleBackColor = true;
             // 
             // label2
