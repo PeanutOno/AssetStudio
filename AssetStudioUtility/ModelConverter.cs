@@ -116,6 +116,90 @@ namespace AssetStudio
             ConvertLights();
         }
 
+        public ModelConverter(Mesh mesh, ImageFormat imageFormat)
+        {
+            this.imageFormat = imageFormat;
+            mesh.ProcessData();
+            if (mesh.m_VertexCount <= 0 || mesh.m_Vertices == null || mesh.m_Vertices.Length < mesh.m_VertexCount * 3)
+                throw new ArgumentException("Mesh has no valid vertex data.", nameof(mesh));
+            RootFrame = CreateFrame(mesh.m_Name, Vector3.Zero, new Quaternion(0, 0, 0, 1), Vector3.One);
+
+            var importedMesh = new ImportedMesh
+            {
+                Path = RootFrame.Path,
+                VertexList = new List<ImportedVertex>(mesh.m_VertexCount),
+                SubmeshList = new List<ImportedSubmesh>(mesh.m_SubMeshes.Length),
+                hasNormal = mesh.m_Normals?.Length > 0,
+                hasUV = new bool[8],
+                hasTangent = mesh.m_Tangents?.Length == mesh.m_VertexCount * 4,
+                hasColor = mesh.m_Colors?.Length > 0
+            };
+
+            for (var uv = 0; uv < importedMesh.hasUV.Length; uv++)
+                importedMesh.hasUV[uv] = mesh.GetUV(uv)?.Length > 0;
+
+            var vertexStride = mesh.m_Vertices.Length / mesh.m_VertexCount;
+            for (var i = 0; i < mesh.m_VertexCount; i++)
+            {
+                var vertex = new ImportedVertex
+                {
+                    Vertex = new Vector3(-mesh.m_Vertices[i * vertexStride], mesh.m_Vertices[i * vertexStride + 1], mesh.m_Vertices[i * vertexStride + 2]),
+                    UV = new float[8][]
+                };
+
+                if (importedMesh.hasNormal)
+                {
+                    var components = mesh.m_Normals.Length / mesh.m_VertexCount;
+                    vertex.Normal = new Vector3(-mesh.m_Normals[i * components], mesh.m_Normals[i * components + 1], mesh.m_Normals[i * components + 2]);
+                }
+                if (importedMesh.hasTangent)
+                    vertex.Tangent = new Vector4(-mesh.m_Tangents[i * 4], mesh.m_Tangents[i * 4 + 1], mesh.m_Tangents[i * 4 + 2], mesh.m_Tangents[i * 4 + 3]);
+                if (importedMesh.hasColor)
+                {
+                    var components = mesh.m_Colors.Length / mesh.m_VertexCount;
+                    vertex.Color = components == 3
+                        ? new Color(mesh.m_Colors[i * components], mesh.m_Colors[i * components + 1], mesh.m_Colors[i * components + 2], 1f)
+                        : new Color(mesh.m_Colors[i * components], mesh.m_Colors[i * components + 1], mesh.m_Colors[i * components + 2], mesh.m_Colors[i * components + 3]);
+                }
+
+                for (var uv = 0; uv < importedMesh.hasUV.Length; uv++)
+                {
+                    if (!importedMesh.hasUV[uv])
+                        continue;
+                    var values = mesh.GetUV(uv);
+                    var components = values.Length / mesh.m_VertexCount;
+                    vertex.UV[uv] = new[] { values[i * components], values[i * components + 1] };
+                }
+                importedMesh.VertexList.Add(vertex);
+            }
+
+            var firstFace = 0;
+            foreach (var submesh in mesh.m_SubMeshes)
+            {
+                var faceCount = (int)submesh.indexCount / 3;
+                var importedSubmesh = new ImportedSubmesh
+                {
+                    BaseVertex = (int)submesh.firstVertex,
+                    FaceList = new List<ImportedFace>(faceCount)
+                };
+                for (var faceIndex = firstFace; faceIndex < firstFace + faceCount; faceIndex++)
+                {
+                    importedSubmesh.FaceList.Add(new ImportedFace
+                    {
+                        VertexIndices = new[]
+                        {
+                            (int)(mesh.m_Indices[faceIndex * 3 + 2] - submesh.firstVertex),
+                            (int)(mesh.m_Indices[faceIndex * 3 + 1] - submesh.firstVertex),
+                            (int)(mesh.m_Indices[faceIndex * 3] - submesh.firstVertex)
+                        }
+                    });
+                }
+                importedMesh.SubmeshList.Add(importedSubmesh);
+                firstFace += faceCount;
+            }
+            MeshList.Add(importedMesh);
+        }
+
         private void ConvertLights()
         {
             foreach (var file in transformDictionary.Keys.Select(transform => transform.assetsFile).Distinct())
