@@ -25,6 +25,7 @@ namespace AssetStudio
         public float Range { get; set; }
         public float SpotAngle { get; set; }
         public float InnerSpotAngle { get; set; }
+        public bool CastShadows { get; set; }
     }
 
     public class ImportedFrame
@@ -75,15 +76,28 @@ namespace AssetStudio
 
         public ImportedFrame FindFrameByPath(string path)
         {
+            if (string.IsNullOrEmpty(path))
+                return null;
+
             var name = path.Substring(path.LastIndexOf('/') + 1);
+            ImportedFrame exactMatch = null;
+            ImportedFrame match = null;
             foreach (var frame in FindChilds(name))
             {
-                if (frame.Path.EndsWith(path, StringComparison.Ordinal))
+                if (frame.Path == path)
                 {
-                    return frame;
+                    if (exactMatch != null)
+                        return null;
+                    exactMatch = frame;
+                    continue;
                 }
+                if (!frame.Path.EndsWith("/" + path, StringComparison.Ordinal))
+                    continue;
+                if (match != null)
+                    return null;
+                match = frame;
             }
-            return null;
+            return exactMatch ?? match;
         }
 
         public ImportedFrame FindRelativeFrameWithPath(string path)

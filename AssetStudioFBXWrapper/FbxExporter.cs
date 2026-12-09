@@ -17,10 +17,17 @@ namespace AssetStudio.FbxInterop
         private readonly float _boneSize;
         private readonly bool _exportAllUvsAsDiffuseMaps;
         private readonly float _scaleFactor;
+        private readonly bool _exportLights;
+        private readonly bool _exportAreaLights;
+        private readonly bool _exportLightShadows;
+        private readonly bool _correctLightAxis;
+        private readonly bool _exportNormals;
+        private readonly bool _exportTangents;
+        private readonly bool _exportVertexColors;
         private readonly int _versionIndex;
         private readonly bool _isAscii;
 
-        internal FbxExporter(string fileName, IImported imported, bool allNodes, bool exportSkins, bool castToBone, float boneSize, bool exportAllUvsAsDiffuseMaps, float scaleFactor, int versionIndex, bool isAscii)
+        internal FbxExporter(string fileName, IImported imported, bool allNodes, bool exportSkins, bool castToBone, float boneSize, bool exportAllUvsAsDiffuseMaps, float scaleFactor, int versionIndex, bool isAscii, bool exportLights, bool exportAreaLights, bool exportLightShadows, bool correctLightAxis, bool exportNormals, bool exportTangents, bool exportVertexColors)
         {
             _context = new FbxExporterContext();
 
@@ -32,6 +39,13 @@ namespace AssetStudio.FbxInterop
             _boneSize = boneSize;
             _exportAllUvsAsDiffuseMaps = exportAllUvsAsDiffuseMaps;
             _scaleFactor = scaleFactor;
+            _exportLights = exportLights;
+            _exportAreaLights = exportAreaLights;
+            _exportLightShadows = exportLightShadows;
+            _correctLightAxis = correctLightAxis;
+            _exportNormals = exportNormals;
+            _exportTangents = exportTangents;
+            _exportVertexColors = exportVertexColors;
             _versionIndex = versionIndex;
             _isAscii = isAscii;
         }
@@ -83,7 +97,8 @@ namespace AssetStudio.FbxInterop
             var meshFrames = new List<ImportedFrame>();
 
             ExportRootFrame(meshFrames);
-            _context.ExportLights(_imported.LightList, _imported.RootFrame);
+            if (_exportLights)
+                _context.ExportLights(_imported.LightList, _imported.RootFrame, _exportAreaLights, _exportLightShadows, _correctLightAxis);
 
             if (_imported.MeshList != null)
             {
@@ -174,7 +189,7 @@ namespace AssetStudio.FbxInterop
         {
             foreach (var meshFrame in meshFrames)
             {
-                _context.ExportMeshFromFrame(rootFrame, meshFrame, _imported.MeshList, _imported.MaterialList, _imported.TextureList, _exportSkins, _exportAllUvsAsDiffuseMaps);
+                _context.ExportMeshFromFrame(rootFrame, meshFrame, _imported.MeshList, _imported.MaterialList, _imported.TextureList, _exportSkins, _exportAllUvsAsDiffuseMaps, _exportNormals, _exportTangents, _exportVertexColors);
             }
         }
 

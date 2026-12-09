@@ -131,13 +131,15 @@ namespace AssetStudio.FbxInterop
             }
         }
 
-        internal void ExportLights(List<ImportedLight> lights, ImportedFrame rootFrame)
+        internal void ExportLights(List<ImportedLight> lights, ImportedFrame rootFrame, bool exportAreaLights, bool exportShadows, bool correctLightAxis)
         {
             foreach (var light in lights)
             {
+                if (light.Type == 3 && !exportAreaLights)
+                    continue;
                 var frame = rootFrame.FindFrameByPath(light.FramePath);
                 if (frame != null && _frameToNode.TryGetValue(frame, out var node))
-                    AsFbxExportLight(_pContext, node, light.Name, light.Type, light.Color, light.Intensity, light.Range, light.SpotAngle, light.InnerSpotAngle);
+                    AsFbxExportLight(_pContext, node, light.Name, light.Type, light.Color, light.Intensity, light.Range, light.SpotAngle, light.InnerSpotAngle, exportShadows && light.CastShadows, correctLightAxis);
             }
         }
 
@@ -186,12 +188,12 @@ namespace AssetStudio.FbxInterop
             AsFbxPrepareMaterials(_pContext, materialCount, textureCount);
         }
 
-        internal void ExportMeshFromFrame(ImportedFrame rootFrame, ImportedFrame meshFrame, List<ImportedMesh> meshList, List<ImportedMaterial> materialList, List<ImportedTexture> textureList, bool exportSkins, bool exportAllUvsAsDiffuseMaps)
+        internal void ExportMeshFromFrame(ImportedFrame rootFrame, ImportedFrame meshFrame, List<ImportedMesh> meshList, List<ImportedMaterial> materialList, List<ImportedTexture> textureList, bool exportSkins, bool exportAllUvsAsDiffuseMaps, bool exportNormals, bool exportTangents, bool exportVertexColors)
         {
             var meshNode = _frameToNode[meshFrame];
             var mesh = ImportedHelpers.FindMesh(meshFrame.Path, meshList);
 
-            ExportMesh(rootFrame, materialList, textureList, meshNode, mesh, exportSkins, exportAllUvsAsDiffuseMaps);
+            ExportMesh(rootFrame, materialList, textureList, meshNode, mesh, exportSkins, exportAllUvsAsDiffuseMaps, exportNormals, exportTangents, exportVertexColors);
         }
 
         private IntPtr ExportTexture(ImportedTexture texture)
@@ -220,7 +222,7 @@ namespace AssetStudio.FbxInterop
             return pTex;
         }
 
-        private void ExportMesh(ImportedFrame rootFrame, List<ImportedMaterial> materialList, List<ImportedTexture> textureList, IntPtr frameNode, ImportedMesh importedMesh, bool exportSkins, bool exportAllUvsAsDiffuseMaps)
+        private void ExportMesh(ImportedFrame rootFrame, List<ImportedMaterial> materialList, List<ImportedTexture> textureList, IntPtr frameNode, ImportedMesh importedMesh, bool exportSkins, bool exportAllUvsAsDiffuseMaps, bool exportNormals, bool exportTangents, bool exportVertexColors)
         {
             var boneList = importedMesh.BoneList;
             var totalBoneCount = 0;
@@ -261,7 +263,7 @@ namespace AssetStudio.FbxInterop
 
                 AsFbxMeshInitControlPoints(mesh, importedMesh.VertexList.Count);
 
-                if (importedMesh.hasNormal)
+                if (exportNormals && importedMesh.hasNormal)
                 {
                     AsFbxMeshCreateElementNormal(mesh);
                 }
@@ -280,12 +282,12 @@ namespace AssetStudio.FbxInterop
                     }
                 }
 
-                if (importedMesh.hasTangent)
+                if (exportTangents && importedMesh.hasTangent)
                 {
                     AsFbxMeshCreateElementTangent(mesh);
                 }
 
-                if (importedMesh.hasColor)
+                if (exportVertexColors && importedMesh.hasColor)
                 {
                     AsFbxMeshCreateElementVertexColor(mesh);
                 }
@@ -376,7 +378,7 @@ namespace AssetStudio.FbxInterop
                     var vertex = importedVertex.Vertex;
                     AsFbxMeshSetControlPoint(mesh, j, vertex.X, vertex.Y, vertex.Z);
 
-                    if (importedMesh.hasNormal)
+                    if (exportNormals && importedMesh.hasNormal)
                     {
                         var normal = importedVertex.Normal;
                         AsFbxMeshElementNormalAdd(mesh, 0, normal.X, normal.Y, normal.Z);
@@ -391,13 +393,13 @@ namespace AssetStudio.FbxInterop
                         }
                     }
 
-                    if (importedMesh.hasTangent)
+                    if (exportTangents && importedMesh.hasTangent)
                     {
                         var tangent = importedVertex.Tangent;
                         AsFbxMeshElementTangentAdd(mesh, 0, tangent.X, tangent.Y, tangent.Z, tangent.W);
                     }
 
-                    if (importedMesh.hasColor)
+                    if (exportVertexColors && importedMesh.hasColor)
                     {
                         var color = importedVertex.Color;
                         AsFbxMeshElementVertexColorAdd(mesh, 0, color.R, color.G, color.B, color.A);

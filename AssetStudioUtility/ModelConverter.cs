@@ -210,7 +210,7 @@ namespace AssetStudio
                     if (data == null || Convert.ToInt32(data["m_Enabled"]) == 0)
                         continue;
                     int type = Convert.ToInt32(data["m_Type"]);
-                    if (type < 0 || type > 2)
+                    if (type < 0 || type > 3)
                         continue;
                     var gameObjectPointer = data["m_GameObject"] as System.Collections.IDictionary;
                     if (gameObjectPointer == null
@@ -229,7 +229,9 @@ namespace AssetStudio
                         Intensity = Convert.ToSingle(data["m_Intensity"]),
                         Range = data.Contains("m_Range") ? Convert.ToSingle(data["m_Range"]) : 0f,
                         SpotAngle = data.Contains("m_SpotAngle") ? Convert.ToSingle(data["m_SpotAngle"]) : 0f,
-                        InnerSpotAngle = data.Contains("m_InnerSpotAngle") ? Convert.ToSingle(data["m_InnerSpotAngle"]) : 0f
+                        InnerSpotAngle = data.Contains("m_InnerSpotAngle") ? Convert.ToSingle(data["m_InnerSpotAngle"]) : 0f,
+                        CastShadows = data.Contains("m_Shadows") && data["m_Shadows"] is System.Collections.IDictionary shadows
+                            && Convert.ToInt32(shadows["m_Type"]) != 0
                     });
                 }
             }

@@ -289,7 +289,7 @@ namespace AssetStudioGUI.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("1")]
+        [global::System.Configuration.DefaultSettingValueAttribute("100")]
         public decimal scaleFactor {
             get {
                 return ((decimal)(this["scaleFactor"]));
@@ -337,7 +337,7 @@ namespace AssetStudioGUI.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool exportAllUvsAsDiffuseMaps {
             get {
                 return ((bool)(this["exportAllUvsAsDiffuseMaps"]));
@@ -357,6 +357,82 @@ namespace AssetStudioGUI.Properties {
             set {
                 this["exportSelectedNodeAsRoot"] = value;
             }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public int fbxUnitMode {
+            get {
+                return ((int)(this["fbxUnitMode"]));
+            }
+            set {
+                this["fbxUnitMode"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool fbxUnitModeInitialized {
+            get { return ((bool)(this["fbxUnitModeInitialized"])); }
+            set { this["fbxUnitModeInitialized"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportLights {
+            get { return ((bool)(this["exportLights"])); }
+            set { this["exportLights"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportAreaLights {
+            get { return ((bool)(this["exportAreaLights"])); }
+            set { this["exportAreaLights"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportLightShadows {
+            get { return ((bool)(this["exportLightShadows"])); }
+            set { this["exportLightShadows"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool correctLightAxis {
+            get { return ((bool)(this["correctLightAxis"])); }
+            set { this["correctLightAxis"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportNormals {
+            get { return ((bool)(this["exportNormals"])); }
+            set { this["exportNormals"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportTangents {
+            get { return ((bool)(this["exportTangents"])); }
+            set { this["exportTangents"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool exportVertexColors {
+            get { return ((bool)(this["exportVertexColors"])); }
+            set { this["exportVertexColors"] = value; }
         }
     }
 }

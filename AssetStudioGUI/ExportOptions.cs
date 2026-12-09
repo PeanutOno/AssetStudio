@@ -9,15 +9,18 @@ namespace AssetStudioGUI
         public ExportOptions()
         {
             InitializeComponent();
+            Exporter.EnsureFbxUnitModeInitialized();
             foreach (Control control in panel1.Controls)
             {
                 var radio = (RadioButton)control;
                 radio.Tag = (ImageFormat)Enum.Parse(typeof(ImageFormat), radio.Text, true);
             }
             Localization.Apply(this);
+            for (var i = 0; i < unitMode.Items.Count; i++)
+                unitMode.Items[i] = Localization.Text((string)unitMode.Items[i]);
             // ToolTip 组件的文本不随控件翻译，需单独处理
             exportUvsTooltip.SetToolTip(exportAllUvsAsDiffuseMaps,
-                Localization.Text("Unchecked: UV1 exported as normal map. Check this if your export is missing a UV map."));
+                Localization.Text("Stores UV1 as a regular UV set so Unity can import lightmap UVs."));
             for (var i = 0; i < assetGroupOptions.Items.Count; i++)
             {
                 assetGroupOptions.Items[i] = Localization.Text((string)assetGroupOptions.Items[i]);
@@ -44,8 +47,17 @@ namespace AssetStudioGUI
             castToBone.Checked = Properties.Settings.Default.castToBone;
             exportAllUvsAsDiffuseMaps.Checked = Properties.Settings.Default.exportAllUvsAsDiffuseMaps;
             exportSelectedNodeAsRoot.Checked = Properties.Settings.Default.exportSelectedNodeAsRoot;
+            exportLights.Checked = Properties.Settings.Default.exportLights;
+            exportAreaLights.Checked = Properties.Settings.Default.exportAreaLights;
+            exportLightShadows.Checked = Properties.Settings.Default.exportLightShadows;
+            correctLightAxis.Checked = Properties.Settings.Default.correctLightAxis;
+            exportNormals.Checked = Properties.Settings.Default.exportNormals;
+            exportTangents.Checked = Properties.Settings.Default.exportTangents;
+            exportVertexColors.Checked = Properties.Settings.Default.exportVertexColors;
             boneSize.Value = Properties.Settings.Default.boneSize;
-            scaleFactor.Value = Properties.Settings.Default.scaleFactor;
+            scaleFactor.Value = Math.Clamp(Properties.Settings.Default.scaleFactor, scaleFactor.Minimum, scaleFactor.Maximum);
+            unitMode.SelectedIndex = Math.Clamp(Properties.Settings.Default.fbxUnitMode, 0, 2);
+            UpdateUnitControls();
             fbxVersion.SelectedIndex = Properties.Settings.Default.fbxVersion;
             fbxFormat.SelectedIndex = Properties.Settings.Default.fbxFormat;
 
@@ -75,8 +87,16 @@ namespace AssetStudioGUI
             Properties.Settings.Default.castToBone = castToBone.Checked;
             Properties.Settings.Default.exportAllUvsAsDiffuseMaps = exportAllUvsAsDiffuseMaps.Checked;
             Properties.Settings.Default.exportSelectedNodeAsRoot = exportSelectedNodeAsRoot.Checked;
+            Properties.Settings.Default.exportLights = exportLights.Checked;
+            Properties.Settings.Default.exportAreaLights = exportAreaLights.Checked;
+            Properties.Settings.Default.exportLightShadows = exportLightShadows.Checked;
+            Properties.Settings.Default.correctLightAxis = correctLightAxis.Checked;
+            Properties.Settings.Default.exportNormals = exportNormals.Checked;
+            Properties.Settings.Default.exportTangents = exportTangents.Checked;
+            Properties.Settings.Default.exportVertexColors = exportVertexColors.Checked;
             Properties.Settings.Default.boneSize = boneSize.Value;
             Properties.Settings.Default.scaleFactor = scaleFactor.Value;
+            Properties.Settings.Default.fbxUnitMode = unitMode.SelectedIndex;
             Properties.Settings.Default.fbxVersion = fbxVersion.SelectedIndex;
             Properties.Settings.Default.fbxFormat = fbxFormat.SelectedIndex;
             Properties.Settings.Default.Save();
@@ -88,6 +108,19 @@ namespace AssetStudioGUI
         {
             DialogResult = DialogResult.Cancel;
             Close();
+        }
+
+        private void unitMode_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            UpdateUnitControls();
+        }
+
+        private void UpdateUnitControls()
+        {
+            var isCustomUnit = unitMode.SelectedIndex == 2;
+            scaleFactor.Enabled = isCustomUnit;
+            scaleFactorUnitLabel.Enabled = isCustomUnit;
+            label5.Enabled = isCustomUnit;
         }
 
     }

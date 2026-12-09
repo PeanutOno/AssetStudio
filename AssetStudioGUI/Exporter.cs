@@ -263,6 +263,7 @@ namespace AssetStudioGUI
 
         private static void ExportFbx(IImported convert, string exportPath)
         {
+            EnsureFbxUnitModeInitialized();
             var eulerFilter = Properties.Settings.Default.eulerFilter;
             var filterPrecision = (float)Properties.Settings.Default.filterPrecision;
             var exportAllNodes = Properties.Settings.Default.exportAllNodes;
@@ -272,11 +273,29 @@ namespace AssetStudioGUI
             var castToBone = Properties.Settings.Default.castToBone;
             var boneSize = (int)Properties.Settings.Default.boneSize;
             var exportAllUvsAsDiffuseMaps = Properties.Settings.Default.exportAllUvsAsDiffuseMaps;
-            var scaleFactor = (float)Properties.Settings.Default.scaleFactor;
+            var scaleFactor = Properties.Settings.Default.fbxUnitMode switch
+            {
+                0 => 100f,
+                1 => 1f,
+                _ => (float)Properties.Settings.Default.scaleFactor
+            };
             var fbxVersion = Properties.Settings.Default.fbxVersion;
             var fbxFormat = Properties.Settings.Default.fbxFormat;
             ModelExporter.ExportFbx(exportPath, convert, eulerFilter, filterPrecision,
-                exportAllNodes, exportSkins, exportAnimations, exportBlendShape, castToBone, boneSize, exportAllUvsAsDiffuseMaps, scaleFactor, fbxVersion, fbxFormat == 1);
+                exportAllNodes, exportSkins, exportAnimations, exportBlendShape, castToBone, boneSize, exportAllUvsAsDiffuseMaps, scaleFactor, fbxVersion, fbxFormat == 1,
+                Properties.Settings.Default.exportLights, Properties.Settings.Default.exportAreaLights, Properties.Settings.Default.exportLightShadows,
+                Properties.Settings.Default.correctLightAxis, Properties.Settings.Default.exportNormals, Properties.Settings.Default.exportTangents, Properties.Settings.Default.exportVertexColors);
+        }
+
+        internal static void EnsureFbxUnitModeInitialized()
+        {
+            if (Properties.Settings.Default.fbxUnitModeInitialized)
+                return;
+
+            if (Properties.Settings.Default.scaleFactor != 1m)
+                Properties.Settings.Default.fbxUnitMode = 2;
+            Properties.Settings.Default.fbxUnitModeInitialized = true;
+            Properties.Settings.Default.Save();
         }
 
         public static bool ExportDumpFile(AssetItem item, string exportPath)

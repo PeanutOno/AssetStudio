@@ -242,7 +242,7 @@ AS_API(FbxNode*) AsFbxExportSingleFrame(AsFbxContext* pContext, FbxNode* pParent
 	return pFrameNode;
 }
 
-AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, const char* pName, int32_t type, float colorR, float colorG, float colorB, float intensity, float range, float spotAngle, float innerSpotAngle)
+AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, const char* pName, int32_t type, float colorR, float colorG, float colorB, float intensity, float range, float spotAngle, float innerSpotAngle, bool32_t castShadows, bool32_t correctLightAxis)
 {
 	if (pContext == nullptr || pContext->pScene == nullptr || pParentNode == nullptr)
 	{
@@ -250,9 +250,10 @@ AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, cons
 	}
 
 	auto pLight = FbxLight::Create(pContext->pScene, pName);
-	pLight->LightType.Set(type == 1 ? FbxLight::eDirectional : type == 0 ? FbxLight::eSpot : FbxLight::ePoint);
+	pLight->LightType.Set(type == 1 ? FbxLight::eDirectional : type == 0 ? FbxLight::eSpot : type == 3 ? FbxLight::eArea : FbxLight::ePoint);
 	pLight->Color.Set(FbxDouble3(colorR, colorG, colorB));
 	pLight->Intensity.Set(FbxDouble(intensity * 100.0f));
+	pLight->CastShadows.Set(castShadows);
 	if (type != 1)
 	{
 		pLight->DecayType.Set(FbxLight::eQuadratic);
@@ -265,8 +266,17 @@ AS_API(void) AsFbxExportLight(AsFbxContext* pContext, FbxNode* pParentNode, cons
 		pLight->OuterAngle.Set(FbxDouble(spotAngle));
 		pLight->InnerAngle.Set(FbxDouble(innerSpotAngle));
 	}
+	if (type == 3)
+	{
+		pLight->AreaLightShape.Set(FbxLight::eRectangle);
+	}
 	auto pLightNode = FbxNode::Create(pContext->pScene, pName);
 	pLightNode->SetNodeAttribute(pLight);
+	if (correctLightAxis)
+	{
+		pLightNode->SetPostRotation(FbxNode::eSourcePivot, FbxVector4(90.0, 0.0, 0.0));
+		pLightNode->SetRotationActive(true);
+	}
 	pParentNode->AddChild(pLightNode);
 }
 
