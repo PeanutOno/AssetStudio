@@ -78,6 +78,7 @@ namespace AssetStudio
 
                 var m_Transform = m_GameObject.m_Transform;
                 ConvertTransforms(m_Transform, RootFrame);
+                ApplyParentTransforms(transformDictionary[m_Transform], m_Transform);
                 CreateBonePathHash(m_Transform);
             }
             foreach (var m_GameObject in m_GameObjects)
