@@ -57,9 +57,17 @@ namespace AssetStudio
             ConvertLights();
         }
 
-        public ModelConverter(string rootName, List<GameObject> m_GameObjects, ImageFormat imageFormat, AnimationClip[] animationList = null)
+        public ModelConverter(string rootName, List<GameObject> m_GameObjects, ImageFormat imageFormat, AnimationClip[] animationList = null, bool filterEmptyNodes = false)
         {
             this.imageFormat = imageFormat;
+            if (filterEmptyNodes)
+            {
+                exportTransforms = new HashSet<Transform>();
+                foreach (var gameObject in m_GameObjects)
+                {
+                    exportTransforms.UnionWith(CollectExportTransforms(gameObject.m_Transform));
+                }
+            }
             RootFrame = CreateFrame(rootName, Vector3.Zero, new Quaternion(0, 0, 0, 0), Vector3.One);
             foreach (var m_GameObject in m_GameObjects)
             {

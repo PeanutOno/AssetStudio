@@ -910,7 +910,7 @@ namespace AssetStudioGUI
             });
         }
 
-        public static void ExportObjectsMergeWithAnimationClip(string exportPath, List<GameObject> gameObjects, List<AssetItem> animationList = null)
+        public static void ExportObjectsMergeWithAnimationClip(string exportPath, List<GameObject> gameObjects, List<AssetItem> animationList = null, bool filterEmptyNodes = false)
         {
             StartExport(token =>
             {
@@ -921,7 +921,11 @@ namespace AssetStudioGUI
                 {
                     if (token.IsCancellationRequested)
                         return;
-                    ExportGameObjectMerge(gameObjects, exportPath, animationList);
+                    if (!ExportGameObjectMerge(gameObjects, exportPath, animationList, filterEmptyNodes))
+                    {
+                        StatusStripUpdate("No models available for export.");
+                        return;
+                    }
                     Progress.Report(1, 1);
                     StatusStripUpdate(token.IsCancellationRequested ? "Export cancelled." : Localization.Format("Finished exporting {0}", name));
                 }

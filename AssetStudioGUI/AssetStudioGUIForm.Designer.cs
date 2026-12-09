@@ -390,10 +390,10 @@
             //
             // exportMergeCheckedModelsToolStripMenuItem
             //
-            this.exportMergeCheckedModelsToolStripMenuItem.Enabled = false;
             this.exportMergeCheckedModelsToolStripMenuItem.Name = "exportMergeCheckedModelsToolStripMenuItem";
             this.exportMergeCheckedModelsToolStripMenuItem.Size = new System.Drawing.Size(192, 22);
             this.exportMergeCheckedModelsToolStripMenuItem.Text = "Merge (models only)";
+            this.exportMergeCheckedModelsToolStripMenuItem.Click += new System.EventHandler(this.exportMergeCheckedModelsToolStripMenuItem_Click);
             // 
             // exportAllObjectssplitToolStripMenuItem1
             // 

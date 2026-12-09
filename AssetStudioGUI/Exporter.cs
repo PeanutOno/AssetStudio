@@ -317,13 +317,16 @@ namespace AssetStudioGUI
             ExportFbx(convert, exportPath);
         }
 
-        public static void ExportGameObjectMerge(List<GameObject> gameObject, string exportPath, List<AssetItem> animationList = null)
+        public static bool ExportGameObjectMerge(List<GameObject> gameObject, string exportPath, List<AssetItem> animationList = null, bool filterEmptyNodes = false)
         {
             var rootName = Path.GetFileNameWithoutExtension(exportPath);
             var convert = animationList != null
-                ? new ModelConverter(rootName, gameObject, Properties.Settings.Default.convertType, animationList.Select(x => (AnimationClip)x.Asset).ToArray())
-                : new ModelConverter(rootName, gameObject, Properties.Settings.Default.convertType);
+                ? new ModelConverter(rootName, gameObject, Properties.Settings.Default.convertType, animationList.Select(x => (AnimationClip)x.Asset).ToArray(), filterEmptyNodes)
+                : new ModelConverter(rootName, gameObject, Properties.Settings.Default.convertType, filterEmptyNodes: filterEmptyNodes);
+            if (filterEmptyNodes && convert.MeshList.Count == 0)
+                return false;
             ExportFbx(convert, exportPath);
+            return true;
         }
 
         private static void ExportFbx(IImported convert, string exportPath)

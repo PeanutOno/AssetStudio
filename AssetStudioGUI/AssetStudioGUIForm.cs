@@ -2879,15 +2879,20 @@ namespace AssetStudioGUI
 
         private void exportSelectedObjectsmergeToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            ExportMergeObjects(false);
+            ExportMergeObjects(false, false);
         }
 
         private void exportSelectedObjectsmergeWithAnimationClipToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            ExportMergeObjects(true);
+            ExportMergeObjects(true, false);
         }
 
-        private void ExportMergeObjects(bool animation)
+        private void exportMergeCheckedModelsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportMergeObjects(false, true);
+        }
+
+        private void ExportMergeObjects(bool animation, bool modelsOnly)
         {
             if (sceneTreeView.Nodes.Count > 0)
             {
@@ -2913,7 +2918,7 @@ namespace AssetStudioGUI
                                 animationList = null;
                             }
                         }
-                        ExportObjectsMergeWithAnimationClip(exportPath, gameObjects, animationList);
+                        ExportObjectsMergeWithAnimationClip(exportPath, gameObjects, animationList, modelsOnly);
                     }
                 }
                 else
