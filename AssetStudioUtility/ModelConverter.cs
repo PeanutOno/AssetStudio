@@ -23,11 +23,13 @@ namespace AssetStudio
         private Dictionary<Texture2D, string> textureNameDictionary = new Dictionary<Texture2D, string>();
         private Dictionary<Transform, ImportedFrame> transformDictionary = new Dictionary<Transform, ImportedFrame>();
         private HashSet<Transform> exportTransforms;
+        private bool includeParentHierarchy;
         Dictionary<uint, string> morphChannelNames = new Dictionary<uint, string>();
 
-        public ModelConverter(GameObject m_GameObject, ImageFormat imageFormat, AnimationClip[] animationList = null, bool filterEmptyNodes = false)
+        public ModelConverter(GameObject m_GameObject, ImageFormat imageFormat, AnimationClip[] animationList = null, bool filterEmptyNodes = false, bool includeParentHierarchy = true)
         {
             this.imageFormat = imageFormat;
+            this.includeParentHierarchy = includeParentHierarchy;
             if (filterEmptyNodes)
             {
                 exportTransforms = CollectExportTransforms(m_GameObject.m_Transform);
@@ -160,11 +162,14 @@ namespace AssetStudio
             else
             {
                 var frameList = new List<ImportedFrame>();
-                var tempTransform = m_Transform;
-                while (tempTransform.m_Father.TryGet(out var m_Father))
+                if (includeParentHierarchy)
                 {
-                    frameList.Add(ConvertTransform(m_Father));
-                    tempTransform = m_Father;
+                    var tempTransform = m_Transform;
+                    while (tempTransform.m_Father.TryGet(out var m_Father))
+                    {
+                        frameList.Add(ConvertTransform(m_Father));
+                        tempTransform = m_Father;
+                    }
                 }
                 if (frameList.Count > 0)
                 {
@@ -182,10 +187,64 @@ namespace AssetStudio
                     ConvertTransforms(m_Transform, null);
                 }
 
+                if (!includeParentHierarchy)
+                {
+                    ApplyParentTransforms(transformDictionary[m_Transform], m_Transform);
+                }
                 CreateBonePathHash(m_Transform);
             }
 
             ConvertMeshRenderer(m_Transform);
+        }
+
+        private static void ApplyParentTransforms(ImportedFrame frame, Transform transform)
+        {
+            var selectedTransform = transform;
+            var ancestors = new List<Transform>();
+            while (transform.m_Father.TryGet(out var parent))
+            {
+                ancestors.Add(parent);
+                transform = parent;
+            }
+            ancestors.Reverse();
+
+            var position = Vector3.Zero;
+            var rotation = new Quaternion(0, 0, 0, 1);
+            var scale = Vector3.One;
+            foreach (var ancestor in ancestors)
+            {
+                position += Rotate(rotation, Multiply(scale, ancestor.m_LocalPosition));
+                rotation = Multiply(rotation, ancestor.m_LocalRotation);
+                scale = Multiply(scale, ancestor.m_LocalScale);
+            }
+            position += Rotate(rotation, Multiply(scale, selectedTransform.m_LocalPosition));
+            rotation = Multiply(rotation, selectedTransform.m_LocalRotation);
+            scale = Multiply(scale, selectedTransform.m_LocalScale);
+
+            SetFrame(frame, position, rotation, scale);
+        }
+
+        private static Vector3 Multiply(Vector3 lhs, Vector3 rhs)
+        {
+            return new Vector3(lhs.X * rhs.X, lhs.Y * rhs.Y, lhs.Z * rhs.Z);
+        }
+
+        private static Quaternion Multiply(Quaternion lhs, Quaternion rhs)
+        {
+            return new Quaternion(
+                lhs.W * rhs.X + lhs.X * rhs.W + lhs.Y * rhs.Z - lhs.Z * rhs.Y,
+                lhs.W * rhs.Y - lhs.X * rhs.Z + lhs.Y * rhs.W + lhs.Z * rhs.X,
+                lhs.W * rhs.Z + lhs.X * rhs.Y - lhs.Y * rhs.X + lhs.Z * rhs.W,
+                lhs.W * rhs.W - lhs.X * rhs.X - lhs.Y * rhs.Y - lhs.Z * rhs.Z);
+        }
+
+        private static Vector3 Rotate(Quaternion rotation, Vector3 vector)
+        {
+            var matrix = Matrix4x4.Rotate(rotation);
+            return new Vector3(
+                matrix.M00 * vector.X + matrix.M01 * vector.Y + matrix.M02 * vector.Z,
+                matrix.M10 * vector.X + matrix.M11 * vector.Y + matrix.M12 * vector.Z,
+                matrix.M20 * vector.X + matrix.M21 * vector.Y + matrix.M22 * vector.Z);
         }
 
         private void ConvertMeshRenderer(Transform m_Transform)

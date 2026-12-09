@@ -308,12 +308,12 @@ namespace AssetStudioGUI
             return true;
         }
 
-        public static void ExportGameObject(GameObject gameObject, string exportPath, List<AssetItem> animationList = null, bool filterEmptyNodes = false)
+        public static void ExportGameObject(GameObject gameObject, string exportPath, List<AssetItem> animationList = null, bool filterEmptyNodes = false, bool includeParentHierarchy = true, string exportName = null)
         {
             var convert = animationList != null
-                ? new ModelConverter(gameObject, Properties.Settings.Default.convertType, animationList.Select(x => (AnimationClip)x.Asset).ToArray(), filterEmptyNodes)
-                : new ModelConverter(gameObject, Properties.Settings.Default.convertType, filterEmptyNodes: filterEmptyNodes);
-            exportPath = exportPath + FixFileName(gameObject.m_Name) + ".fbx";
+                ? new ModelConverter(gameObject, Properties.Settings.Default.convertType, animationList.Select(x => (AnimationClip)x.Asset).ToArray(), filterEmptyNodes, includeParentHierarchy)
+                : new ModelConverter(gameObject, Properties.Settings.Default.convertType, filterEmptyNodes: filterEmptyNodes, includeParentHierarchy: includeParentHierarchy);
+            exportPath = Path.Combine(exportPath, FixFileName(exportName ?? gameObject.m_Name) + ".fbx");
             ExportFbx(convert, exportPath);
         }
 

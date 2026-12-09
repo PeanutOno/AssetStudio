@@ -45,6 +45,7 @@
             this.converttexture = new System.Windows.Forms.CheckBox();
             this.groupBox2 = new System.Windows.Forms.GroupBox();
             this.exportAllUvsAsDiffuseMaps = new System.Windows.Forms.CheckBox();
+            this.exportSelectedNodeAsRoot = new System.Windows.Forms.CheckBox();
             this.exportBlendShape = new System.Windows.Forms.CheckBox();
             this.exportAnimations = new System.Windows.Forms.CheckBox();
             this.scaleFactor = new System.Windows.Forms.NumericUpDown();
@@ -236,6 +237,7 @@
             // 
             this.groupBox2.AutoSize = true;
             this.groupBox2.Controls.Add(this.exportAllUvsAsDiffuseMaps);
+            this.groupBox2.Controls.Add(this.exportSelectedNodeAsRoot);
             this.groupBox2.Controls.Add(this.exportBlendShape);
             this.groupBox2.Controls.Add(this.exportAnimations);
             this.groupBox2.Controls.Add(this.scaleFactor);
@@ -304,7 +306,7 @@
             0,
             0,
             131072});
-            this.scaleFactor.Location = new System.Drawing.Point(83, 224);
+            this.scaleFactor.Location = new System.Drawing.Point(83, 246);
             this.scaleFactor.Name = "scaleFactor";
             this.scaleFactor.Size = new System.Drawing.Size(60, 21);
             this.scaleFactor.TabIndex = 20;
@@ -318,7 +320,7 @@
             // label5
             // 
             this.label5.AutoSize = true;
-            this.label5.Location = new System.Drawing.Point(6, 226);
+            this.label5.Location = new System.Drawing.Point(6, 248);
             this.label5.Name = "label5";
             this.label5.Size = new System.Drawing.Size(71, 12);
             this.label5.TabIndex = 19;
@@ -331,7 +333,7 @@
             this.fbxFormat.Items.AddRange(new object[] {
             "Binary",
             "Ascii"});
-            this.fbxFormat.Location = new System.Drawing.Point(77, 254);
+            this.fbxFormat.Location = new System.Drawing.Point(77, 276);
             this.fbxFormat.Name = "fbxFormat";
             this.fbxFormat.Size = new System.Drawing.Size(61, 20);
             this.fbxFormat.TabIndex = 18;
@@ -339,7 +341,7 @@
             // label4
             // 
             this.label4.AutoSize = true;
-            this.label4.Location = new System.Drawing.Point(6, 258);
+            this.label4.Location = new System.Drawing.Point(6, 280);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(59, 12);
             this.label4.TabIndex = 17;
@@ -356,7 +358,7 @@
             "7.3",
             "7.4",
             "7.5"});
-            this.fbxVersion.Location = new System.Drawing.Point(77, 284);
+            this.fbxVersion.Location = new System.Drawing.Point(77, 306);
             this.fbxVersion.Name = "fbxVersion";
             this.fbxVersion.Size = new System.Drawing.Size(47, 20);
             this.fbxVersion.TabIndex = 16;
@@ -364,7 +366,7 @@
             // label3
             // 
             this.label3.AutoSize = true;
-            this.label3.Location = new System.Drawing.Point(6, 287);
+            this.label3.Location = new System.Drawing.Point(6, 309);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(65, 12);
             this.label3.TabIndex = 15;
@@ -372,7 +374,7 @@
             // 
             // boneSize
             // 
-            this.boneSize.Location = new System.Drawing.Point(65, 197);
+            this.boneSize.Location = new System.Drawing.Point(65, 219);
             this.boneSize.Name = "boneSize";
             this.boneSize.Size = new System.Drawing.Size(46, 21);
             this.boneSize.TabIndex = 11;
@@ -381,11 +383,21 @@
             0,
             0,
             0});
+            //
+            // exportSelectedNodeAsRoot
+            //
+            this.exportSelectedNodeAsRoot.AutoSize = true;
+            this.exportSelectedNodeAsRoot.Location = new System.Drawing.Point(6, 193);
+            this.exportSelectedNodeAsRoot.Name = "exportSelectedNodeAsRoot";
+            this.exportSelectedNodeAsRoot.Size = new System.Drawing.Size(204, 16);
+            this.exportSelectedNodeAsRoot.TabIndex = 24;
+            this.exportSelectedNodeAsRoot.Text = "Export selected node as root";
+            this.exportSelectedNodeAsRoot.UseVisualStyleBackColor = true;
             // 
             // label2
             // 
             this.label2.AutoSize = true;
-            this.label2.Location = new System.Drawing.Point(6, 199);
+            this.label2.Location = new System.Drawing.Point(6, 221);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(53, 12);
             this.label2.TabIndex = 10;
@@ -530,6 +542,7 @@
         private System.Windows.Forms.CheckBox restoreExtensionName;
         private System.Windows.Forms.CheckBox openAfterExport;
         private System.Windows.Forms.CheckBox exportAllUvsAsDiffuseMaps;
+        private System.Windows.Forms.CheckBox exportSelectedNodeAsRoot;
         private System.Windows.Forms.ToolTip exportUvsTooltip;
     }
 }

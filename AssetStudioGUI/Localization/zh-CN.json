@@ -184,6 +184,7 @@
   "FBXFormat": "FBX 格式",
   "FBXVersion": "FBX 版本",
   "EulerFilter": "欧拉角过滤",
+  "Export selected node as root": "将所选节点作为导出根节点",
   "Export all UVs as diffuse maps": "将所有 UV 导出为漫反射贴图",
   "Unchecked: UV1 exported as normal map. Check this if your export is missing a UV map.": "取消勾选时 UV1 作为法线贴图导出；若导出结果缺少 UV，请勾选此项。",
   "Export blendshape": "导出 BlendShape",

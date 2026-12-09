@@ -346,5 +346,17 @@ namespace AssetStudioGUI.Properties {
                 this["exportAllUvsAsDiffuseMaps"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool exportSelectedNodeAsRoot {
+            get {
+                return ((bool)(this["exportSelectedNodeAsRoot"]));
+            }
+            set {
+                this["exportSelectedNodeAsRoot"] = value;
+            }
+        }
     }
 }
