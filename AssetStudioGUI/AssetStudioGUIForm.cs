@@ -687,9 +687,22 @@ namespace AssetStudioGUI
             var paths = (string[])e.Data.GetData(DataFormats.FileDrop);
             if (paths.Length > 0)
             {
-                if (paths.Length == 1 && Directory.Exists(paths[0]))
+                if (paths.Any(Directory.Exists))
                 {
-                    await LoadAssetsAsync(token => assetsManager.LoadFolder(paths[0], token));
+                    await LoadAssetsAsync(token =>
+                    {
+                        foreach (var path in paths)
+                        {
+                            if (Directory.Exists(path))
+                            {
+                                assetsManager.LoadFolder(path, token);
+                            }
+                            else
+                            {
+                                assetsManager.LoadFiles(token, path);
+                            }
+                        }
+                    });
                 }
                 else
                 {
