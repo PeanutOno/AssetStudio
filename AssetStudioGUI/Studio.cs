@@ -650,6 +650,12 @@ namespace AssetStudioGUI
                 var rootObjects = checkedOnly
                     ? CollectCheckedObjects(nodes)
                     : CollectSceneRoots(nodes);
+                if (filterEmptyNodes)
+                {
+                    ExportSplitModels(savePath, rootObjects, checkedOnly, token);
+                    return;
+                }
+
                 var count = rootObjects.Count;
                 int k = 0;
                 Progress.Reset();
@@ -657,19 +663,19 @@ namespace AssetStudioGUI
                 {
                     if (token.IsCancellationRequested)
                         break;
-                    if (filterEmptyNodes ? !ContainsMeshOrLight(j) : !ContainsMeshComponents(j))
+                    if (!ContainsMeshComponents(j))
                     {
                         Progress.Report(++k, count);
                         continue;
                     }
 
                     var filename = FixFileName(j.gameObject.m_Name);
-                    var targetPath = Path.Combine(savePath, filename) + Path.DirectorySeparatorChar;
+                    var targetPath = Path.Combine(savePath, filename);
                     for (int i = 1; ; i++)
                     {
                         if (Directory.Exists(targetPath))
                         {
-                            targetPath = Path.Combine(savePath, $"{filename} ({i})") + Path.DirectorySeparatorChar;
+                            targetPath = Path.Combine(savePath, $"{filename} ({i})");
                         }
                         else
                         {
@@ -680,7 +686,7 @@ namespace AssetStudioGUI
                     StatusStripUpdate(Localization.Format("Exporting {0}.fbx", filename));
                     try
                     {
-                        ExportGameObject(j.gameObject, targetPath, filterEmptyNodes: filterEmptyNodes);
+                        ExportGameObject(j.gameObject, targetPath, filterEmptyNodes: false, includeParentHierarchy: !Properties.Settings.Default.exportSelectedNodeAsRoot);
                     }
                     catch (Exception ex)
                     {
@@ -706,6 +712,79 @@ namespace AssetStudioGUI
                 CollectSceneRoots(node, roots);
             }
             return roots;
+        }
+
+        private static void ExportSplitModels(string savePath, List<GameObjectTreeNode> rootObjects, bool checkedOnly, CancellationToken token)
+        {
+            var directories = new Dictionary<GameObjectTreeNode, string>();
+            var checkedExportDirectory = checkedOnly ? Path.Combine(savePath, "GameObject") : null;
+            var checkedUsedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (checkedExportDirectory != null)
+            {
+                Directory.CreateDirectory(checkedExportDirectory);
+            }
+            Progress.Reset();
+            for (int i = 0; i < rootObjects.Count; i++)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                var gameObjectNode = rootObjects[i];
+                if (!ContainsMeshComponents(gameObjectNode))
+                {
+                    Progress.Report(i + 1, rootObjects.Count);
+                    continue;
+                }
+
+                string targetPath;
+                if (checkedOnly)
+                {
+                    targetPath = checkedExportDirectory;
+                }
+                else if (!directories.TryGetValue(gameObjectNode, out targetPath))
+                {
+                    var groupName = FixFileName(gameObjectNode.gameObject.m_Name);
+                    targetPath = Path.Combine(savePath, groupName);
+                    for (int suffix = 1; Directory.Exists(targetPath); suffix++)
+                    {
+                        targetPath = Path.Combine(savePath, $"{groupName} ({suffix})");
+                    }
+                    Directory.CreateDirectory(targetPath);
+                    directories.Add(gameObjectNode, targetPath);
+                }
+
+                var exportName = FixFileName(gameObjectNode.gameObject.m_Name);
+                for (int suffix = 1; (checkedOnly && checkedUsedNames.Contains(exportName)) || File.Exists(Path.Combine(targetPath, exportName + ".fbx")); suffix++)
+                {
+                    exportName = $"{FixFileName(gameObjectNode.gameObject.m_Name)} ({suffix})";
+                }
+                if (checkedOnly)
+                {
+                    checkedUsedNames.Add(exportName);
+                }
+
+                StatusStripUpdate(Localization.Format("Exporting {0}.fbx", exportName));
+                try
+                {
+                    ExportGameObject(gameObjectNode.gameObject, targetPath, filterEmptyNodes: true,
+                        includeParentHierarchy: !Properties.Settings.Default.exportSelectedNodeAsRoot, exportName: exportName);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(Localization.Format("Export GameObject:{0} error\r\n{1}\r\n{2}", gameObjectNode.Text, ex.Message, ex.StackTrace));
+                }
+
+                Progress.Report(i + 1, rootObjects.Count);
+                StatusStripUpdate(Localization.Format("Finished exporting {0}.fbx", exportName));
+            }
+
+            if (!token.IsCancellationRequested && Properties.Settings.Default.openAfterExport)
+            {
+                OpenFolderInExplorer(savePath);
+            }
+            StatusStripUpdate(token.IsCancellationRequested ? "Export cancelled." : "Finished");
         }
 
         private static void CollectSceneRoots(TreeNode node, List<GameObjectTreeNode> roots)
@@ -764,23 +843,6 @@ namespace AssetStudioGUI
             }
         }
 
-        private static bool ContainsMeshOrLight(GameObjectTreeNode node)
-        {
-            if (node.HasMesh || node.gameObject.m_Components.Any(component =>
-                component.TryGet(out var value) && value.type == ClassIDType.Light))
-            {
-                return true;
-            }
-            foreach (GameObjectTreeNode child in node.Nodes)
-            {
-                if (ContainsMeshOrLight(child))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         public static void ExportAnimatorWithAnimationClip(AssetItem animator, List<AssetItem> animationList, string exportPath)
         {
             StartExport(token =>
@@ -825,7 +887,7 @@ namespace AssetStudioGUI
                         StatusStripUpdate(Localization.Format("Exporting {0}", gameObject.m_Name));
                         try
                         {
-                            ExportGameObject(gameObject, exportPath, animationList);
+                            ExportGameObject(gameObject, exportPath, animationList, includeParentHierarchy: !Properties.Settings.Default.exportSelectedNodeAsRoot);
                             StatusStripUpdate(Localization.Format("Finished exporting {0}", gameObject.m_Name));
                         }
                         catch (Exception ex)
