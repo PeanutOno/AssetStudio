@@ -60,6 +60,10 @@ namespace AssetStudioGUI
             UpdateUnitControls();
             fbxVersion.SelectedIndex = Properties.Settings.Default.fbxVersion;
             fbxFormat.SelectedIndex = Properties.Settings.Default.fbxFormat;
+            spineExportVersion.SelectedItem = Properties.Settings.Default.spineExportVersion;
+            if (spineExportVersion.SelectedIndex < 0)
+                spineExportVersion.SelectedItem = "4.3";
+            spineAlphaMask.Checked = Properties.Settings.Default.spineAlphaMask;
 
         }
 
@@ -99,6 +103,8 @@ namespace AssetStudioGUI
             Properties.Settings.Default.fbxUnitMode = unitMode.SelectedIndex;
             Properties.Settings.Default.fbxVersion = fbxVersion.SelectedIndex;
             Properties.Settings.Default.fbxFormat = fbxFormat.SelectedIndex;
+            Properties.Settings.Default.spineExportVersion = (string)spineExportVersion.SelectedItem;
+            Properties.Settings.Default.spineAlphaMask = spineAlphaMask.Checked;
             Properties.Settings.Default.Save();
             DialogResult = DialogResult.OK;
             Close();

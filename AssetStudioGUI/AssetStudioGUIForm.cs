@@ -1,8 +1,10 @@
 using AssetStudio;
+using AssetStudio.Spine;
 using Newtonsoft.Json;
 using OpenTK;
 using OpenTK.Graphics.OpenGL;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -36,6 +38,19 @@ namespace AssetStudioGUI
         private DirectBitmap imageTexture;
         private string tempClipboard;
         private ToolStripMenuItem cancelExportMenuItem;
+        private ListView spineListView;
+        private Panel spinePreviewPanel;
+        private Panel spineCanvasPanel;
+        private FlowLayoutPanel spinePreviewToolbar;
+        private TextBox spinePreviewTextBox;
+        private ComboBox spineAnimationSelector;
+        private Button spinePlayButton;
+        private CheckBox spineBonesVisible;
+        private System.Windows.Forms.Timer spineAnimationTimer;
+        private ISpinePreviewScene spineScene;
+        private readonly Dictionary<string, DirectBitmap> spinePageTextures = new Dictionary<string, DirectBitmap>(StringComparer.OrdinalIgnoreCase);
+        private float spineAnimationTime;
+        private int spinePreviewGeneration;
 
         private FMOD.System system;
         private FMOD.Sound sound;
@@ -196,6 +211,7 @@ namespace AssetStudioGUI
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
             Localization.SetLanguage(Properties.Settings.Default.language);
             InitializeComponent();
+            InitializeSpineUI();
             progressbarPanel.Controls.Remove(progressBar1);
             progressbarPanel.Visible = false;
             progressBar1.Dock = DockStyle.None;
@@ -316,9 +332,811 @@ namespace AssetStudioGUI
             Studio.StatusStripUpdate = StatusStripUpdate;
         }
 
+        private void InitializeSpineUI()
+        {
+            var spineTab = new TabPage("Spine");
+            spineListView = new ListView
+            {
+                Dock = DockStyle.Fill,
+                FullRowSelect = true,
+                HideSelection = false,
+                View = View.Details
+            };
+            spineListView.Columns.Add("Name", 180);
+            spineListView.Columns.Add("Version", 80);
+            spineListView.Columns.Add("Format", 65);
+            spineListView.Columns.Add("Bones", 70);
+            spineListView.Columns.Add("Animations", 90);
+            spineListView.Columns.Add("Atlas pages", 85);
+            spineListView.Columns.Add("Textures", 75);
+            spineListView.Columns.Add("Resources", 100);
+            spineListView.ItemSelectionChanged += spineListView_ItemSelectionChanged;
+            var spineContextMenu = new ContextMenuStrip();
+            spineContextMenu.Items.Add(new ToolStripMenuItem(Localization.Text("Export selected Spine"), null,
+                spineExportSelected_Click));
+            spineContextMenu.Items.Add(new ToolStripMenuItem(Localization.Text("Show original file"), null,
+                spineShowOriginalFile_Click));
+            spineListView.ContextMenuStrip = spineContextMenu;
+            var spineMenuIndex = exportToolStripMenuItem.DropDownItems.IndexOf(toolStripSeparator2);
+            exportToolStripMenuItem.DropDownItems.Insert(spineMenuIndex, new ToolStripMenuItem(Localization.Text("Spine"))
+            {
+                Enabled = false
+            });
+            exportToolStripMenuItem.DropDownItems.Insert(spineMenuIndex + 1,
+                CreateSpineExportScopeMenu(Localization.Text("Export all Spine"), true));
+            exportToolStripMenuItem.DropDownItems.Insert(spineMenuIndex + 2,
+                CreateSpineExportScopeMenu(Localization.Text("Export selected Spine"), false));
+            spineListView.MouseDown += (sender, args) =>
+            {
+                if (args.Button == MouseButtons.Right && spineListView.GetItemAt(args.X, args.Y) is { } item)
+                    item.Selected = true;
+            };
+            spineTab.Controls.Add(spineListView);
+            tabControl1.TabPages.Add(spineTab);
+
+            spinePreviewPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Visible = false
+            };
+            spineCanvasPanel = new DoubleBufferedPanel
+            {
+                Dock = DockStyle.Fill
+            };
+            spinePreviewTextBox = new TextBox
+            {
+                BorderStyle = BorderStyle.None,
+                Dock = DockStyle.Bottom,
+                Height = 112,
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical
+            };
+            spinePreviewToolbar = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 42,
+                Padding = new Padding(8, 5, 8, 5),
+                WrapContents = false
+            };
+            spineAnimationSelector = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = 220,
+                Height = 28,
+                IntegralHeight = false,
+                Margin = new Padding(0, 1, 8, 0)
+            };
+            spineAnimationSelector.SelectedIndexChanged += spineAnimationSelector_SelectedIndexChanged;
+            spinePlayButton = new Button
+            {
+                Enabled = false,
+                Text = "Play",
+                Width = 76,
+                Height = 28,
+                FlatStyle = FlatStyle.Flat,
+                Margin = new Padding(0, 1, 8, 0)
+            };
+            spinePlayButton.Click += spinePlayButton_Click;
+            spineBonesVisible = new CheckBox
+            {
+                Checked = Properties.Settings.Default.showSpineBones,
+                Text = "Bones",
+                AutoSize = true,
+                AccessibleName = "Show skeleton bones",
+                Margin = new Padding(4, 6, 3, 3)
+            };
+            spineBonesVisible.CheckedChanged += (sender, args) =>
+            {
+                Properties.Settings.Default.showSpineBones = spineBonesVisible.Checked;
+                Properties.Settings.Default.Save();
+                spineCanvasPanel.Invalidate();
+            };
+            spinePreviewToolbar.Controls.Add(spineAnimationSelector);
+            spinePreviewToolbar.Controls.Add(spinePlayButton);
+            spinePreviewToolbar.Controls.Add(spineBonesVisible);
+            spineCanvasPanel.Paint += spineCanvasPanel_Paint;
+            spineAnimationTimer = new System.Windows.Forms.Timer { Interval = 33 };
+            spineAnimationTimer.Tick += (sender, args) =>
+            {
+                spineAnimationTime += spineAnimationTimer.Interval / 1000f;
+                var duration = spineScene?.GetAnimationDuration(spineAnimationSelector.SelectedItem as string) ?? 0;
+                if (duration > 0 && spineAnimationTime >= duration)
+                    spineAnimationTime %= duration;
+                spineCanvasPanel.Invalidate();
+            };
+            FormClosed += (sender, args) =>
+            {
+                ReleaseSpineScene();
+                spineAnimationTimer.Dispose();
+            };
+            spinePreviewPanel.Controls.Add(spineCanvasPanel);
+            spinePreviewPanel.Controls.Add(spinePreviewTextBox);
+            spinePreviewPanel.Controls.Add(spinePreviewToolbar);
+            previewPanel.Controls.Add(spinePreviewPanel);
+        }
+
+        private sealed class DoubleBufferedPanel : Panel
+        {
+            public DoubleBufferedPanel()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                    ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+                UpdateStyles();
+            }
+        }
+
+        private async void spineListView_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs e)
+        {
+            if (!e.IsSelected || !(e.Item.Tag is ValueTuple<AssetItem, SpineDocument, List<string>, List<string>, string,
+                List<(string Name, byte[] Data)>, List<(string Page, Texture2D Texture, Texture2D AlphaTexture)>> spineAsset))
+                return;
+
+            var document = spineAsset.Item2;
+            var runtimeStatus = "Runtime 4.3 not used for this source version.";
+            SpineDocument runtimeDocument = null;
+            string runtimeError = null;
+            var sourceVersion = document.Version;
+            var wasConverted = false;
+            var conversionSummary = string.Empty;
+            var generation = ++spinePreviewGeneration;
+            ReleaseSpineScene();
+            var runtimeLoaded = false;
+            ISpinePreviewScene loadedScene = null;
+            if (spineAsset.Item1.Asset is TextAsset skeletonAsset &&
+                (SpineDocument.IsRuntimeVersionSupported(document.Version) || IsSpineConversionVersionSupported(document.Version)))
+            {
+                var sourceFormat = document.Format;
+                var requiresConversion = !SpineDocument.IsRuntimeVersionSupported(sourceVersion);
+                runtimeStatus = requiresConversion ? $"Converting Spine {sourceVersion} to 4.3..." : $"Loading Spine Runtime {sourceVersion[..3]}...";
+                spinePreviewTextBox.Text = runtimeStatus;
+                var result = await Task.Run(() =>
+                {
+                    var bytes = skeletonAsset.m_Script;
+                    var atlasData = spineAsset.Item6.Select(atlas => atlas.Data).ToList();
+                    var conversionLossCount = 0;
+                    var conversionImpact = "None";
+                    var runtimeVersion = sourceVersion;
+                    var runtimeFormat = sourceFormat;
+                    var error = (string)null;
+                    var scene = (ISpinePreviewScene)null;
+                    var loaded = false;
+                    try
+                    {
+                        if (requiresConversion)
+                        {
+                            var conversion = SpineDataConverter.ConvertToV43(bytes, atlasData);
+                            bytes = conversion.SkeletonData;
+                            atlasData = conversion.AtlasData.ToList();
+                            conversionLossCount = conversion.LossCount;
+                            conversionImpact = conversion.MaxImpact;
+                            runtimeVersion = "4.3";
+                            runtimeFormat = "JSON";
+                        }
+                        else
+                        {
+                            atlasData = atlasData.Select((atlas, index) => SpineDataConverter.NamespaceAtlasPages(atlas, index)).ToList();
+                        }
+                        loaded = SpineRuntimeReader.TryLoadScene(bytes, document.Name, runtimeVersion, runtimeFormat,
+                            atlasData, out scene, out error);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                    }
+                    var pageTextures = new Dictionary<string, DirectBitmap>(StringComparer.OrdinalIgnoreCase);
+                    if (loaded)
+                    {
+                        foreach (var entry in spineAsset.Item7)
+                        {
+                            if (pageTextures.ContainsKey(entry.Page) || entry.Texture == null)
+                                continue;
+                            try
+                            {
+                                var image = entry.Texture.ConvertToImage(true);
+                                if (image == null)
+                                    continue;
+                                try
+                                {
+                                    var pixels = image.ConvertToBytes();
+                                    if (Properties.Settings.Default.spineAlphaMask && entry.AlphaTexture != null && entry.AlphaTexture.ConvertToImage(true) is { } alphaImage)
+                                    {
+                                        using (alphaImage)
+                                        {
+                                            if (alphaImage.Width == image.Width && alphaImage.Height == image.Height)
+                                            {
+                                                var alphaPixels = alphaImage.ConvertToBytes();
+                                                SpineTextureAlpha.Apply(pixels, alphaPixels);
+                                            }
+                                        }
+                                    }
+                                    pageTextures.Add(entry.Page, new DirectBitmap(pixels, entry.Texture.m_Width, entry.Texture.m_Height));
+                                }
+                                finally
+                                {
+                                    image.Dispose();
+                                }
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
+                    return (Loaded: loaded, Scene: scene, Error: error, PageTextures: pageTextures,
+                        Converted: requiresConversion, LossCount: conversionLossCount, Impact: conversionImpact);
+                });
+                if (generation != spinePreviewGeneration || !e.Item.Selected)
+                {
+                    result.Scene?.Dispose();
+                    foreach (var texture in result.PageTextures.Values)
+                        texture.Dispose();
+                    return;
+                }
+                runtimeLoaded = result.Loaded;
+                wasConverted = result.Converted;
+                loadedScene = result.Scene;
+                foreach (var texture in result.PageTextures)
+                    spinePageTextures[texture.Key] = texture.Value;
+                runtimeDocument = loadedScene?.Document;
+                runtimeError = result.Error;
+                if (result.Converted && result.LossCount > 0)
+                    conversionSummary = $" Changes: {result.LossCount}, max impact: {result.Impact}.";
+            }
+            if (runtimeLoaded)
+            {
+                document = runtimeDocument;
+                spineScene = loadedScene;
+                spineAnimationSelector.Items.AddRange(document.Animations.Cast<object>().ToArray());
+                if (spineAnimationSelector.Items.Count > 0)
+                    spineAnimationSelector.SelectedIndex = 0;
+                spinePlayButton.Enabled = spineAnimationSelector.Items.Count > 0;
+                spineCanvasPanel.Invalidate();
+                runtimeStatus = wasConverted
+                    ? $"Converted from Spine {sourceVersion} and loaded by Runtime 4.3.{conversionSummary}"
+                    : $"Loaded by Spine Runtime {document.Version[..3]}.";
+            }
+            else if (!string.IsNullOrEmpty(runtimeError))
+            {
+                runtimeStatus = $"Runtime load failed: {runtimeError}";
+            }
+
+            var hasMetadata = runtimeLoaded || document.Format == "JSON";
+            spinePreviewTextBox.Text = $"{document.Name}\r\nSpine {document.Version}\r\n\r\n" +
+                $"Format: {document.Format}\r\n{runtimeStatus}\r\n" +
+                (hasMetadata
+                    ? $"Bones: {document.Bones.Count}\r\nSlots: {document.Slots.Count}\r\nSkins: {document.Skins.Count}\r\nAnimations: {document.Animations.Count}"
+                    : "Skeleton details require the versioned Spine Runtime.") + "\r\n\r\n" +
+                $"Resources: {spineAsset.Item5}\r\n\r\n" +
+                $"Atlas pages:\r\n{string.Join("\r\n", spineAsset.Item3)}\r\n\r\n" +
+                $"Matched textures:\r\n{string.Join("\r\n", spineAsset.Item4)}\r\n\r\n" +
+                (hasMetadata ? $"Animations:\r\n{string.Join("\r\n", document.Animations)}" : string.Empty);
+            spinePreviewPanel.Visible = true;
+            spinePreviewPanel.BringToFront();
+        }
+
+        private static bool IsSpineConversionVersionSupported(string version)
+        {
+            return version != null && (version.StartsWith("3.8", StringComparison.Ordinal) ||
+                version.StartsWith("4.0", StringComparison.Ordinal) || version.StartsWith("4.1", StringComparison.Ordinal) ||
+                version.StartsWith("4.2", StringComparison.Ordinal));
+        }
+
+        private void spineAnimationSelector_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            spineAnimationTime = 0;
+            spineCanvasPanel?.Invalidate();
+        }
+
+        private void spinePlayButton_Click(object sender, EventArgs e)
+        {
+            if (spineScene == null || spineAnimationSelector.SelectedItem == null)
+                return;
+
+            if (spineAnimationTimer.Enabled)
+            {
+                spineAnimationTimer.Stop();
+                spinePlayButton.Text = "Play";
+            }
+            else
+            {
+                spineAnimationTimer.Start();
+                spinePlayButton.Text = "Pause";
+            }
+        }
+
+        private void spineCanvasPanel_Paint(object sender, PaintEventArgs e)
+        {
+            if (spineScene == null || spineCanvasPanel.ClientSize.Width <= 0 || spineCanvasPanel.ClientSize.Height <= 0)
+                return;
+
+            var animationName = spineAnimationSelector.SelectedItem as string;
+            var triangles = spineScene.GetRenderTriangles(animationName, spineAnimationTime, true);
+            var segments = spineBonesVisible.Checked ? spineScene.GetBoneSegments(animationName, spineAnimationTime, true) : Array.Empty<SpineBoneSegment>();
+            if (segments.Count == 0 && triangles.Count == 0)
+                return;
+
+            var xs = segments.SelectMany(segment => new[] { segment.StartX, segment.EndX })
+                .Concat(triangles.SelectMany(triangle => new[] { triangle.X1, triangle.X2, triangle.X3 })).ToArray();
+            var ys = segments.SelectMany(segment => new[] { segment.StartY, segment.EndY })
+                .Concat(triangles.SelectMany(triangle => new[] { triangle.Y1, triangle.Y2, triangle.Y3 })).ToArray();
+            var minX = xs.Min();
+            var maxX = xs.Max();
+            var minY = ys.Min();
+            var maxY = ys.Max();
+            var worldWidth = Math.Max(maxX - minX, 1);
+            var worldHeight = Math.Max(maxY - minY, 1);
+            var scale = Math.Min((spineCanvasPanel.ClientSize.Width - 40f) / worldWidth,
+                (spineCanvasPanel.ClientSize.Height - 40f) / worldHeight);
+            if (float.IsNaN(scale) || float.IsInfinity(scale) || scale <= 0)
+                return;
+
+            var offsetX = (spineCanvasPanel.ClientSize.Width - worldWidth * scale) / 2f;
+            var offsetY = (spineCanvasPanel.ClientSize.Height - worldHeight * scale) / 2f;
+            PointF Map(float x, float y) => new PointF(offsetX + (x - minX) * scale,
+                spineCanvasPanel.ClientSize.Height - offsetY - (y - minY) * scale);
+
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            foreach (var triangle in triangles)
+            {
+                if (!spinePageTextures.TryGetValue(triangle.PageName, out var texture))
+                    continue;
+                DrawSpineTexturedTriangle(e.Graphics, texture.Bitmap,
+                    Map(triangle.X1, triangle.Y1), Map(triangle.X2, triangle.Y2), Map(triangle.X3, triangle.Y3),
+                    new PointF(triangle.U1 * texture.Width, triangle.V1 * texture.Height),
+                    new PointF(triangle.U2 * texture.Width, triangle.V2 * texture.Height),
+                    new PointF(triangle.U3 * texture.Width, triangle.V3 * texture.Height));
+            }
+
+            using var bonePen = new Pen(DrawingColor.FromArgb(88, 190, 235), 3);
+            using var rootBrush = new SolidBrush(DrawingColor.FromArgb(255, 190, 88));
+            using var jointBrush = new SolidBrush(DrawingColor.Gainsboro);
+            foreach (var segment in segments)
+            {
+                var start = Map(segment.StartX, segment.StartY);
+                var end = Map(segment.EndX, segment.EndY);
+                if (segment.IsRoot)
+                {
+                    e.Graphics.FillEllipse(rootBrush, end.X - 5, end.Y - 5, 10, 10);
+                    continue;
+                }
+                e.Graphics.DrawLine(bonePen, start, end);
+                e.Graphics.FillEllipse(jointBrush, end.X - 3, end.Y - 3, 6, 6);
+            }
+        }
+
+        private static void DrawSpineTexturedTriangle(Graphics graphics, Bitmap texture,
+            PointF destination1, PointF destination2, PointF destination3,
+            PointF source1, PointF source2, PointF source3)
+        {
+            var determinant = (source2.X - source1.X) * (source3.Y - source1.Y) -
+                (source3.X - source1.X) * (source2.Y - source1.Y);
+            if (Math.Abs(determinant) < 0.001f)
+                return;
+
+            var m11 = ((destination2.X - destination1.X) * (source3.Y - source1.Y) -
+                (destination3.X - destination1.X) * (source2.Y - source1.Y)) / determinant;
+            var m21 = ((source2.X - source1.X) * (destination3.X - destination1.X) -
+                (source3.X - source1.X) * (destination2.X - destination1.X)) / determinant;
+            var m12 = ((destination2.Y - destination1.Y) * (source3.Y - source1.Y) -
+                (destination3.Y - destination1.Y) * (source2.Y - source1.Y)) / determinant;
+            var m22 = ((source2.X - source1.X) * (destination3.Y - destination1.Y) -
+                (source3.X - source1.X) * (destination2.Y - destination1.Y)) / determinant;
+            var dx = destination1.X - m11 * source1.X - m21 * source1.Y;
+            var dy = destination1.Y - m12 * source1.X - m22 * source1.Y;
+
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            path.AddPolygon(new[] { destination1, destination2, destination3 });
+            var state = graphics.Save();
+            graphics.SetClip(path);
+            using var transform = new System.Drawing.Drawing2D.Matrix(m11, m12, m21, m22, dx, dy);
+            graphics.Transform = transform;
+            graphics.DrawImage(texture, 0, 0, texture.Width, texture.Height);
+            graphics.Restore(state);
+        }
+
+        private void ReleaseSpineScene()
+        {
+            spineAnimationTimer?.Stop();
+            spineScene?.Dispose();
+            spineScene = null;
+            foreach (var texture in spinePageTextures.Values)
+                texture.Dispose();
+            spinePageTextures.Clear();
+            spineAnimationSelector?.Items.Clear();
+            if (spinePlayButton != null)
+            {
+                spinePlayButton.Enabled = false;
+                spinePlayButton.Text = "Play";
+            }
+            spineAnimationTime = 0;
+        }
+
+        private void PopulateSpineList()
+        {
+            spineListView.BeginUpdate();
+            spineListView.Items.Clear();
+            var textAssets = exportableAssets.Where(item => item.Asset is TextAsset).ToArray();
+            var atlases = textAssets
+                .Select(item => (Item: item, TextAsset: (TextAsset)item.Asset,
+                    Parsed: SpineAtlas.TryParse(((TextAsset)item.Asset).m_Script, out var atlas), Atlas: atlas))
+                .Where(candidate => candidate.Parsed)
+                .ToArray();
+            var textures = exportableAssets.Where(item => item.Asset is Texture2D).ToArray();
+
+            foreach (var assetItem in textAssets)
+            {
+                var textAsset = (TextAsset)assetItem.Asset;
+                if (!SpineDocument.TryRead(textAsset.m_Script, assetItem.Text, out var document))
+                    continue;
+
+                var unityReferences = FindSpineUnityReferences(textAsset);
+                var referencedAtlases = atlases
+                    .Where(candidate => unityReferences.AtlasPages.ContainsKey(candidate.TextAsset))
+                    .ToArray();
+                var matchedAtlasAssets = (referencedAtlases.Length > 0 ? referencedAtlases : atlases
+                    .Where(candidate => candidate.Item.SourceGroup == assetItem.SourceGroup &&
+                        SameResourceStem(assetItem, candidate.Item))
+                    .ToArray());
+                var atlasPageInfo = matchedAtlasAssets.SelectMany((candidate, atlasIndex) => candidate.Atlas.Pages
+                    .Select((page, pageIndex) => (Page: page, AtlasIndex: atlasIndex, PageIndex: pageIndex, AtlasAsset: candidate.TextAsset))).ToArray();
+                var atlasPages = atlasPageInfo.Select(entry => entry.Page.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var pageTextureAssets = atlasPageInfo
+                    .Select(entry =>
+                    {
+                        var page = entry.Page;
+                        unityReferences.AtlasPages.TryGetValue(entry.AtlasAsset, out var referencedPages);
+                        var referencedPage = referencedPages != null && entry.PageIndex < referencedPages.Count
+                            ? referencedPages[entry.PageIndex]
+                            : default;
+                        var candidates = textures.Where(texture =>
+                            referencedPage.Texture != null
+                                ? ReferenceEquals(texture.Asset, referencedPage.Texture)
+                                : texture.SourceGroup == assetItem.SourceGroup && SameResourceStem(page.Name, texture)).ToArray();
+                        if (candidates.Length == 0 && referencedPage.Texture == null)
+                            candidates = textures.Where(texture => SameResourceStem(page.Name, texture)).ToArray();
+                        var textureIndex = referencedPage.Texture != null && candidates.Length > 0
+                            ? 0
+                            : SpineTextureMatcher.FindBestMatch(page.Width, page.Height,
+                                candidates.Select(candidate => (((Texture2D)candidate.Asset).m_Width, ((Texture2D)candidate.Asset).m_Height)).ToArray());
+                        var texture = textureIndex >= 0 ? candidates[textureIndex] : null;
+                        var alphaName = Path.GetFileNameWithoutExtension(page.Name) + "[alpha]";
+                        var alphaTexture = referencedPage.AlphaTexture != null
+                            ? textures.FirstOrDefault(candidate => ReferenceEquals(candidate.Asset, referencedPage.AlphaTexture))
+                            : textures.FirstOrDefault(candidate => candidate.SourceGroup == assetItem.SourceGroup &&
+                            string.Equals(Path.GetFileNameWithoutExtension(candidate.Text), alphaName, StringComparison.OrdinalIgnoreCase) &&
+                            (texture == null || ((Texture2D)candidate.Asset).m_Width == ((Texture2D)texture.Asset).m_Width &&
+                                ((Texture2D)candidate.Asset).m_Height == ((Texture2D)texture.Asset).m_Height));
+                        var pageKey = $"{page.Name}@AssetStudioAtlas{entry.AtlasIndex}";
+                        return (Page: pageKey, Texture: texture?.Asset as Texture2D, AlphaTexture: alphaTexture?.Asset as Texture2D);
+                    })
+                    .Where(entry => entry.Texture != null)
+                    .ToList();
+                var matchedTextures = pageTextureAssets.Select(entry => entry.Texture.m_Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var resourceStatus = matchedAtlasAssets.Length == 0
+                    ? "Atlas missing"
+                    : pageTextureAssets.Count < atlasPageInfo.Length ? "Texture missing" : "Ready";
+
+                var item = new ListViewItem(document.Name)
+                {
+                    Tag = (assetItem, document, atlasPages, matchedTextures, resourceStatus,
+                        matchedAtlasAssets.Select(candidate => (Name: candidate.TextAsset.m_Name, Data: candidate.TextAsset.m_Script)).ToList(), pageTextureAssets)
+                };
+                item.SubItems.Add(document.Version);
+                item.SubItems.Add(document.Format);
+                item.SubItems.Add(document.Format == "JSON" ? document.Bones.Count.ToString() : "—");
+                item.SubItems.Add(document.Format == "JSON" ? document.Animations.Count.ToString() : "—");
+                item.SubItems.Add(atlasPages.Count.ToString());
+                item.SubItems.Add(matchedTextures.Count.ToString());
+                item.SubItems.Add(resourceStatus);
+                spineListView.Items.Add(item);
+            }
+            spineListView.EndUpdate();
+        }
+
+        private sealed class SpineUnityReferences
+        {
+            public HashSet<TextAsset> Atlases { get; } = new HashSet<TextAsset>();
+            public Dictionary<TextAsset, List<(Texture2D Texture, Texture2D AlphaTexture)>> AtlasPages { get; } =
+                new Dictionary<TextAsset, List<(Texture2D Texture, Texture2D AlphaTexture)>>();
+        }
+
+        private static SpineUnityReferences FindSpineUnityReferences(TextAsset skeleton)
+        {
+            var result = new SpineUnityReferences();
+            var monoBehaviours = skeleton.assetsFile.assetsManager.assetsFileList
+                .SelectMany(file => file.Objects).OfType<MonoBehaviour>().ToArray();
+            foreach (var skeletonData in monoBehaviours)
+            {
+                var data = skeletonData.ToType();
+                var skeletonPointer = FindSerializedField(data, "skeletonJSON");
+                if (!EnumerateSerializedPointers(skeletonPointer).Any(pointer => ReferenceEquals(ResolveSerializedPointer(skeletonData, pointer), skeleton)))
+                    continue;
+
+                foreach (var atlasPointer in EnumerateSerializedPointers(FindSerializedField(data, "atlasAssets")))
+                {
+                    if (ResolveSerializedPointer(skeletonData, atlasPointer) is not MonoBehaviour atlasAsset)
+                        continue;
+                    var atlasData = atlasAsset.ToType();
+                    var atlasFile = EnumerateSerializedPointers(FindSerializedField(atlasData, "atlasFile"))
+                        .Select(pointer => ResolveSerializedPointer(atlasAsset, pointer)).OfType<TextAsset>().FirstOrDefault();
+                    if (atlasFile == null)
+                        continue;
+
+                    result.Atlases.Add(atlasFile);
+                    var pageTextures = new List<(Texture2D Texture, Texture2D AlphaTexture)>();
+                    foreach (var materialPointer in EnumerateSerializedPointers(FindSerializedField(atlasData, "materials")))
+                    {
+                        if (ResolveSerializedPointer(atlasAsset, materialPointer) is not Material material)
+                            continue;
+                        Texture2D mainTexture = null;
+                        Texture2D alphaTexture = null;
+                        foreach (var property in material.m_SavedProperties?.m_TexEnvs ?? Array.Empty<KeyValuePair<string, UnityTexEnv>>())
+                        {
+                            if (!property.Value.m_Texture.TryGet<Texture2D>(out var texture))
+                                continue;
+                            if (property.Key == "_MainTex")
+                                mainTexture = texture;
+                            else if (property.Key == "_AlphaTex")
+                                alphaTexture = texture;
+                        }
+                        pageTextures.Add((mainTexture, alphaTexture));
+                    }
+                    result.AtlasPages[atlasFile] = pageTextures;
+                }
+            }
+            return result;
+        }
+
+        private static object FindSerializedField(object value, string fieldName)
+        {
+            if (value is IDictionary dictionary)
+            {
+                if (dictionary.Contains(fieldName))
+                    return dictionary[fieldName];
+                foreach (DictionaryEntry entry in dictionary)
+                {
+                    var result = FindSerializedField(entry.Value, fieldName);
+                    if (result != null)
+                        return result;
+                }
+            }
+            else if (value is IEnumerable sequence && value is not string)
+            {
+                foreach (var item in sequence)
+                {
+                    var result = FindSerializedField(item, fieldName);
+                    if (result != null)
+                        return result;
+                }
+            }
+            return null;
+        }
+
+        private static IEnumerable<(int FileID, long PathID)> EnumerateSerializedPointers(object value)
+        {
+            if (value is IDictionary dictionary)
+            {
+                if (dictionary.Contains("m_FileID") && dictionary.Contains("m_PathID"))
+                {
+                    yield return (Convert.ToInt32(dictionary["m_FileID"], CultureInfo.InvariantCulture),
+                        Convert.ToInt64(dictionary["m_PathID"], CultureInfo.InvariantCulture));
+                    yield break;
+                }
+                foreach (DictionaryEntry entry in dictionary)
+                    foreach (var pointer in EnumerateSerializedPointers(entry.Value))
+                        yield return pointer;
+            }
+            else if (value is IEnumerable sequence && value is not string)
+            {
+                foreach (var item in sequence)
+                    foreach (var pointer in EnumerateSerializedPointers(item))
+                        yield return pointer;
+            }
+        }
+
+        private static AssetStudio.Object ResolveSerializedPointer(AssetStudio.Object source,
+            (int FileID, long PathID) pointer)
+        {
+            if (pointer.PathID == 0)
+                return null;
+            var file = source.assetsFile;
+            if (pointer.FileID > 0)
+            {
+                if (pointer.FileID > file.m_Externals.Count)
+                    return null;
+                var fileName = file.m_Externals[pointer.FileID - 1].fileName;
+                file = file.assetsManager.assetsFileList.FirstOrDefault(candidate =>
+                    string.Equals(candidate.fileName, fileName, StringComparison.OrdinalIgnoreCase));
+            }
+            return file != null && file.ObjectsDic.TryGetValue(pointer.PathID, out var asset) ? asset : null;
+        }
+
+        private void spineExportSelected_Click(object sender, EventArgs e)
+        {
+            ExportSpineAssets(spineListView.SelectedItems.Cast<ListViewItem>(),
+                Properties.Settings.Default.spineExportVersion, false);
+        }
+
+        private ToolStripMenuItem CreateSpineExportScopeMenu(string text, bool exportAll)
+        {
+            IEnumerable<ListViewItem> GetItems() => exportAll
+                ? spineListView.Items.Cast<ListViewItem>()
+                : spineListView.SelectedItems.Cast<ListViewItem>();
+
+            var menu = new ToolStripMenuItem(text);
+            menu.DropDownItems.Add(new ToolStripMenuItem(Localization.Text("Spine format"), null,
+                (sender, args) => ExportSpineAssets(GetItems(), Properties.Settings.Default.spineExportVersion, false)));
+            menu.DropDownItems.Add(new ToolStripMenuItem(Localization.Text("Unity-supported format"), null,
+                (sender, args) => ExportSpineAssets(GetItems(), Properties.Settings.Default.spineExportVersion, true)));
+            return menu;
+        }
+
+        private void spineShowOriginalFile_Click(object sender, EventArgs e)
+        {
+            if (spineListView.SelectedItems.Count == 0 ||
+                spineListView.SelectedItems[0].Tag is not ValueTuple<AssetItem, SpineDocument, List<string>, List<string>, string,
+                    List<(string Name, byte[] Data)>, List<(string Page, Texture2D Texture, Texture2D AlphaTexture)>> spineAsset)
+                return;
+
+            var sourcePath = spineAsset.Item1.SourceFile.originalPath ?? spineAsset.Item1.SourceFile.fullName;
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select, \"{sourcePath}\""));
+        }
+
+        private void ExportSpineAssets(IEnumerable<ListViewItem> items, string targetVersion, bool unityExtensions)
+        {
+            var spineAssets = items
+                .Select(item => item.Tag)
+                .OfType<ValueTuple<AssetItem, SpineDocument, List<string>, List<string>, string,
+                    List<(string Name, byte[] Data)>, List<(string Page, Texture2D Texture, Texture2D AlphaTexture)>>>()
+                .ToArray();
+            if (spineAssets.Length == 0)
+                return;
+
+            var dialog = new OpenFolderDialog { Title = Localization.Text("Select the save folder") };
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            try
+            {
+                foreach (var spineAsset in spineAssets)
+                    ExportSpineAsset(spineAsset, dialog.Folder, targetVersion, unityExtensions);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, Localization.Text("Spine export failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ExportSpineAsset(ValueTuple<AssetItem, SpineDocument, List<string>, List<string>, string,
+            List<(string Name, byte[] Data)>, List<(string Page, Texture2D Texture, Texture2D AlphaTexture)>> spineAsset,
+            string rootFolder, string targetVersion, bool unityExtensions)
+        {
+            var folder = Path.Combine(rootFolder, Path.GetFileNameWithoutExtension(spineAsset.Item1.Text));
+            Directory.CreateDirectory(folder);
+            var skeletonName = Path.GetFileName(spineAsset.Item1.Text);
+            var sourceFormat = spineAsset.Item2.Format == "JSON" ? SpineConverter.Format.Json : SpineConverter.Format.Binary;
+            if (unityExtensions)
+            {
+                if (skeletonName.EndsWith(".skel.bytes", StringComparison.OrdinalIgnoreCase))
+                    skeletonName = skeletonName[..^".skel.bytes".Length];
+                else if (skeletonName.EndsWith(".skel", StringComparison.OrdinalIgnoreCase) ||
+                    skeletonName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    skeletonName = Path.GetFileNameWithoutExtension(skeletonName);
+                skeletonName += sourceFormat == SpineConverter.Format.Json ? ".json" : ".skel.bytes";
+            }
+            else if (Path.GetExtension(skeletonName).Length == 0)
+            {
+                skeletonName += sourceFormat == SpineConverter.Format.Json ? ".json" : ".skel";
+            }
+            var sourceData = ((TextAsset)spineAsset.Item1.Asset).m_Script;
+            var selectedAtlasIndexes = SpineDataConverter.SelectMatchingAtlasIndexes(sourceData,
+                targetVersion, spineAsset.Item6);
+            if (selectedAtlasIndexes.Count == 0)
+                selectedAtlasIndexes = Enumerable.Range(0, spineAsset.Item6.Count).ToArray();
+            var selectedAtlases = selectedAtlasIndexes.Select(index => (Index: index, Atlas: spineAsset.Item6[index])).ToArray();
+            var conversion = SpineDataConverter.ConvertToVersion(sourceData,
+                selectedAtlases.Select(item => item.Atlas.Data), targetVersion, sourceFormat);
+            if (!unityExtensions)
+                skeletonName = Path.ChangeExtension(skeletonName, sourceFormat == SpineConverter.Format.Json ? ".json" : ".skel");
+            File.WriteAllBytes(Path.Combine(folder, skeletonName), conversion.SkeletonData);
+
+            foreach (var atlas in conversion.AtlasData.Select((data, index) => (Data: data, Name: selectedAtlases[index].Atlas.Name)))
+            {
+                var atlasName = Path.GetFileName(atlas.Name);
+                if (unityExtensions)
+                {
+                    if (atlasName.EndsWith(".atlas.txt", StringComparison.OrdinalIgnoreCase))
+                        atlasName = atlasName[..^".atlas.txt".Length];
+                    else if (atlasName.EndsWith(".atlas", StringComparison.OrdinalIgnoreCase))
+                        atlasName = atlasName[..^".atlas".Length];
+                    atlasName += ".atlas.txt";
+                }
+                File.WriteAllBytes(Path.Combine(folder, atlasName), atlas.Data);
+            }
+
+            foreach (var entry in spineAsset.Item7.Where(item => IsSelectedSpineAtlasPage(item.Page, selectedAtlasIndexes))
+                .GroupBy(item => Path.GetFileName(item.Page.Split('@')[0]), StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First()))
+            {
+                using var image = entry.Texture.ConvertToImage(true);
+                if (image == null)
+                    continue;
+                var outputPath = Path.Combine(folder, Path.GetFileName(entry.Page.Split('@')[0]));
+                if (!Properties.Settings.Default.spineAlphaMask || entry.AlphaTexture == null)
+                {
+                    using var output = File.Create(outputPath);
+                    image.WriteToStream(output, ImageFormat.Png);
+                    continue;
+                }
+
+                using var alphaImage = entry.AlphaTexture.ConvertToImage(true);
+                if (alphaImage == null || alphaImage.Width != image.Width || alphaImage.Height != image.Height)
+                {
+                    using var output = File.Create(outputPath);
+                    image.WriteToStream(output, ImageFormat.Png);
+                    continue;
+                }
+                var pixels = image.ConvertToBytes();
+                SpineTextureAlpha.Apply(pixels, alphaImage.ConvertToBytes());
+                using var mergedImage = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(image.Width, image.Height,
+                    SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Unpremul));
+                Marshal.Copy(pixels, 0, mergedImage.GetPixels(), pixels.Length);
+                using var mergedOutput = File.Create(outputPath);
+                mergedImage.WriteToStream(mergedOutput, ImageFormat.Png);
+            }
+
+            StatusStripUpdate(Localization.Format("Finished exporting Spine: {0}", folder));
+        }
+
+        private static bool IsSelectedSpineAtlasPage(string pageName, IReadOnlyCollection<int> selectedAtlasIndexes)
+        {
+            const string marker = "@AssetStudioAtlas";
+            var markerIndex = pageName.LastIndexOf(marker, StringComparison.Ordinal);
+            return markerIndex >= 0 && int.TryParse(pageName[(markerIndex + marker.Length)..], out var index) && selectedAtlasIndexes.Contains(index);
+        }
+
+        private static bool SameResourceStem(AssetItem first, AssetItem second)
+        {
+            return SameResourceStem(first.Text, second.Text) ||
+                !string.IsNullOrEmpty(first.Container) && SameResourceStem(first.Container, second.Text) ||
+                !string.IsNullOrEmpty(second.Container) && SameResourceStem(first.Text, second.Container) ||
+                !string.IsNullOrEmpty(first.Container) && !string.IsNullOrEmpty(second.Container) && SameResourceStem(first.Container, second.Container);
+        }
+
+        private static bool SameResourceStem(string pageName, AssetItem texture)
+        {
+            return SameResourceStem(pageName, texture.Text) ||
+                !string.IsNullOrEmpty(texture.Container) && SameResourceStem(pageName, texture.Container);
+        }
+
+        private static bool SameResourceStem(string first, string second)
+        {
+            return !string.IsNullOrWhiteSpace(first) && !string.IsNullOrWhiteSpace(second) &&
+                string.Equals(Path.GetFileNameWithoutExtension(first), Path.GetFileNameWithoutExtension(second), StringComparison.OrdinalIgnoreCase);
+        }
+
         private void ApplyTheme()
         {
             palette = Application.IsDarkModeEnabled ? ThemePalette.Dark : ThemePalette.Light;
+            if (spineListView != null)
+            {
+                spineListView.BackColor = palette.Surface;
+                spineListView.ForeColor = palette.Text;
+                spinePreviewPanel.BackColor = palette.Surface;
+                spinePreviewToolbar.BackColor = palette.Surface;
+                spineCanvasPanel.BackColor = palette.Canvas;
+                spinePreviewTextBox.BackColor = palette.Surface;
+                spinePreviewTextBox.ForeColor = palette.Text;
+                spineAnimationSelector.BackColor = palette.SearchField;
+                spineAnimationSelector.ForeColor = palette.Text;
+                spinePlayButton.BackColor = palette.Surface;
+                spinePlayButton.ForeColor = palette.Text;
+                spinePlayButton.FlatAppearance.BorderColor = palette.Border;
+                spinePlayButton.FlatAppearance.MouseOverBackColor = palette.Hover;
+                spineBonesVisible.BackColor = palette.Surface;
+                spineBonesVisible.ForeColor = palette.Text;
+            }
             // 高对比度模式下保留系统配色，不用自定义色板覆盖
             if (SystemInformation.HighContrast)
             {
@@ -865,6 +1683,7 @@ namespace AssetStudioGUI
             }
 
             assetListView.VirtualListSize = visibleAssets.Count;
+            PopulateSpineList();
 
             sceneTreeModel.AddRange(treeNodeCollection);
             UpdateSceneTree();
@@ -1349,6 +2168,9 @@ namespace AssetStudioGUI
 
         private void selectAsset(object sender, ListViewItemSelectionChangedEventArgs e)
         {
+            spinePreviewGeneration++;
+            ReleaseSpineScene();
+            spinePreviewPanel.Visible = false;
             meshPreviewGeneration++;
             previewContainer.Visible = false;
             previewMeshSplit.Visible = false;
@@ -1393,6 +2215,9 @@ namespace AssetStudioGUI
 
         private void classesListView_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs e)
         {
+            spinePreviewGeneration++;
+            ReleaseSpineScene();
+            spinePreviewPanel.Visible = false;
             classTextBox.Visible = true;
             assetInfoLabel.Visible = false;
             assetInfoLabel.Text = null;
@@ -2745,6 +3570,11 @@ namespace AssetStudioGUI
 
         private void ResetForm(bool clearAssetsManager = true)
         {
+            spinePreviewGeneration++;
+            ReleaseSpineScene();
+            spineListView?.Items.Clear();
+            if (spinePreviewPanel != null)
+                spinePreviewPanel.Visible = false;
             meshPreviewGeneration++;
             Text = $"AssetStudioGUI v{Application.ProductVersion}";
             previewContainer.Visible = false;

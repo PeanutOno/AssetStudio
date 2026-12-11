@@ -349,6 +349,42 @@ namespace AssetStudioGUI.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool showSpineBones {
+            get {
+                return ((bool)(this["showSpineBones"]));
+            }
+            set {
+                this["showSpineBones"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("4.3")]
+        public string spineExportVersion {
+            get {
+                return ((string)(this["spineExportVersion"]));
+            }
+            set {
+                this["spineExportVersion"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool spineAlphaMask {
+            get {
+                return ((bool)(this["spineAlphaMask"]));
+            }
+            set {
+                this["spineAlphaMask"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool exportSelectedNodeAsRoot {
             get {

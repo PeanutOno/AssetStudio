@@ -14,6 +14,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\AssetStudioUtility\AssetStudioUtility.csproj" />
 		<ProjectReference Include="..\AssetStudio\AssetStudio.csproj" />
+		<ProjectReference Include="..\AssetStudio.Spine\AssetStudio.Spine.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -32,6 +32,7 @@ namespace AssetStudioGUI
             this.OKbutton = new System.Windows.Forms.Button();
             this.Cancel = new System.Windows.Forms.Button();
             this.groupBox1 = new System.Windows.Forms.GroupBox();
+            this.spineGroupBox = new System.Windows.Forms.GroupBox();
             this.openAfterExport = new System.Windows.Forms.CheckBox();
             this.restoreExtensionName = new System.Windows.Forms.CheckBox();
             this.assetGroupOptions = new System.Windows.Forms.ComboBox();
@@ -43,6 +44,9 @@ namespace AssetStudioGUI
             this.topng = new System.Windows.Forms.RadioButton();
             this.tobmp = new System.Windows.Forms.RadioButton();
             this.converttexture = new System.Windows.Forms.CheckBox();
+            this.spineExportVersionLabel = new System.Windows.Forms.Label();
+            this.spineExportVersion = new System.Windows.Forms.ComboBox();
+            this.spineAlphaMask = new System.Windows.Forms.CheckBox();
             this.groupBox3 = new System.Windows.Forms.GroupBox();
             this.exportLights = new System.Windows.Forms.CheckBox();
             this.exportAreaLights = new System.Windows.Forms.CheckBox();
@@ -89,7 +93,7 @@ namespace AssetStudioGUI
             // 
             // OKbutton
             // 
-            this.OKbutton.Location = new System.Drawing.Point(436, 422);
+            this.OKbutton.Location = new System.Drawing.Point(436, 528);
             this.OKbutton.Name = "OKbutton";
             this.OKbutton.Size = new System.Drawing.Size(75, 23);
             this.OKbutton.TabIndex = 3;
@@ -100,7 +104,7 @@ namespace AssetStudioGUI
             // Cancel
             // 
             this.Cancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.Cancel.Location = new System.Drawing.Point(519, 422);
+            this.Cancel.Location = new System.Drawing.Point(519, 528);
             this.Cancel.Name = "Cancel";
             this.Cancel.Size = new System.Drawing.Size(75, 23);
             this.Cancel.TabIndex = 4;
@@ -123,6 +127,18 @@ namespace AssetStudioGUI
             this.groupBox1.TabIndex = 0;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Export";
+            //
+            // spineGroupBox
+            //
+            this.spineGroupBox.Controls.Add(this.spineExportVersionLabel);
+            this.spineGroupBox.Controls.Add(this.spineExportVersion);
+            this.spineGroupBox.Controls.Add(this.spineAlphaMask);
+            this.spineGroupBox.Location = new System.Drawing.Point(12, 248);
+            this.spineGroupBox.Name = "spineGroupBox";
+            this.spineGroupBox.Size = new System.Drawing.Size(250, 88);
+            this.spineGroupBox.TabIndex = 4;
+            this.spineGroupBox.TabStop = false;
+            this.spineGroupBox.Text = "Spine";
             // 
             // openAfterExport
             // 
@@ -247,6 +263,40 @@ namespace AssetStudioGUI
             this.converttexture.TabIndex = 3;
             this.converttexture.Text = "Convert Texture2D";
             this.converttexture.UseVisualStyleBackColor = true;
+            //
+            // spineExportVersionLabel
+            //
+            this.spineExportVersionLabel.AutoSize = true;
+            this.spineExportVersionLabel.Location = new System.Drawing.Point(10, 26);
+            this.spineExportVersionLabel.Name = "spineExportVersionLabel";
+            this.spineExportVersionLabel.Size = new System.Drawing.Size(83, 12);
+            this.spineExportVersionLabel.TabIndex = 7;
+            this.spineExportVersionLabel.Text = "Spine version";
+            //
+            // spineExportVersion
+            //
+            this.spineExportVersion.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.spineExportVersion.FormattingEnabled = true;
+            this.spineExportVersion.Items.AddRange(new object[] {
+            "3.8",
+            "4.0",
+            "4.1",
+            "4.2",
+            "4.3"});
+            this.spineExportVersion.Location = new System.Drawing.Point(112, 22);
+            this.spineExportVersion.Name = "spineExportVersion";
+            this.spineExportVersion.Size = new System.Drawing.Size(120, 20);
+            this.spineExportVersion.TabIndex = 8;
+            //
+            // spineAlphaMask
+            //
+            this.spineAlphaMask.AutoSize = true;
+            this.spineAlphaMask.Location = new System.Drawing.Point(10, 52);
+            this.spineAlphaMask.Name = "spineAlphaMask";
+            this.spineAlphaMask.Size = new System.Drawing.Size(190, 16);
+            this.spineAlphaMask.TabIndex = 10;
+            this.spineAlphaMask.Text = "Apply external alpha mask";
+            this.spineAlphaMask.UseVisualStyleBackColor = true;
             // 
             // groupBox3
             // 
@@ -254,7 +304,7 @@ namespace AssetStudioGUI
             this.groupBox3.Controls.Add(this.exportAreaLights);
             this.groupBox3.Controls.Add(this.exportLightShadows);
             this.groupBox3.Controls.Add(this.correctLightAxis);
-            this.groupBox3.Location = new System.Drawing.Point(12, 248);
+            this.groupBox3.Location = new System.Drawing.Point(12, 348);
             this.groupBox3.Name = "groupBox3";
             this.groupBox3.Size = new System.Drawing.Size(250, 140);
             this.groupBox3.TabIndex = 1;
@@ -680,8 +730,9 @@ namespace AssetStudioGUI
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.Cancel;
-            this.ClientSize = new System.Drawing.Size(606, 457);
+            this.ClientSize = new System.Drawing.Size(606, 563);
             this.Controls.Add(this.groupBox2);
+            this.Controls.Add(this.spineGroupBox);
             this.Controls.Add(this.groupBox3);
             this.Controls.Add(this.groupBox1);
             this.Controls.Add(this.Cancel);
@@ -714,7 +765,11 @@ namespace AssetStudioGUI
         private System.Windows.Forms.Button OKbutton;
         private System.Windows.Forms.Button Cancel;
         private System.Windows.Forms.GroupBox groupBox1;
+        private System.Windows.Forms.GroupBox spineGroupBox;
         private System.Windows.Forms.CheckBox converttexture;
+        private System.Windows.Forms.Label spineExportVersionLabel;
+        private System.Windows.Forms.ComboBox spineExportVersion;
+        private System.Windows.Forms.CheckBox spineAlphaMask;
         private System.Windows.Forms.RadioButton tojpg;
         private System.Windows.Forms.RadioButton topng;
         private System.Windows.Forms.RadioButton tobmp;
