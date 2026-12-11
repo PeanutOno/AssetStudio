@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <Copyright>Copyright © Perfare 2018-2022</Copyright>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AssetStudio.Spine.Runtime.V43\AssetStudio.Spine.Runtime.V43.csproj" />
+    <PackageReference Include="SpineConverter" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="ThirdParty\SpineConverter\LICENSE;ThirdParty\SpineConverter\LICENSE-MIT">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
